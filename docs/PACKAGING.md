@@ -94,7 +94,13 @@ Preserve executable modes when transferring Linux files.
 
 ## Dependency sources
 
-For a separate SDK export, assemble the four pinned source trees and
+Release 2.2.0 has no new SDK export. It reattaches the unchanged
+`clayfighter64-2.0-sdk-source.tar.gz` with the same pinned revisions. The Linux
+SDL source is the official
+[SDL 2.32.10 archive](https://github.com/libsdl-org/SDL/releases/download/release-2.32.10/SDL2-2.32.10.tar.gz)
+(SHA-256 `5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165`).
+
+If a future release needs a separate SDK export, assemble the four pinned source trees and
 `RT64-SOURCE-PATCH.json` in the SDK. Put the two SDL2 source archives and
 `dbus-1.16.2.tar.xz` listed in
 [`dependencies-2.2.0.json`](../config/dependencies-2.2.0.json) in one cache.

@@ -219,8 +219,9 @@
     }
   },
   "linux_build": {
-    "distribution": "Ubuntu 22.04",
-    "compiler": "GCC 12",
+    "distribution": "Ubuntu 22.04.5",
+    "compiler": "GCC 12.3.0 (Ubuntu 12.3.0-1ubuntu1~22.04.5)",
+    "container_image": "docker.io/library/ubuntu@sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f",
     "glibc_minimum": "2.35",
     "rt64": "RT64_STATIC=ON, RT64_SDL_WINDOW_VULKAN=ON, NFD_PORTAL=ON"
   },
@@ -233,7 +234,8 @@
   "windows_shared": {
     "SDL2": "2.26.3",
     "DXC": "RT64 x64",
-    "CRT": "Visual Studio 2022 x64 Microsoft.VC143.CRT"
+    "CRT": "Visual Studio 2022 x64 Microsoft.VC143.CRT 14.44.35112",
+    "toolset": "MSVC 14.44.35207"
   },
   "windows_python": "3.13.9",
   "verification": {
@@ -258,25 +260,39 @@
     },
     "binary_correspondence_verified": false,
     "candidate_binary_snapshot": {
-      "status": "pending",
-      "note": "The release engineer must record the final executable, decoder and library hashes after both builds.",
+      "status": "recorded",
+      "note": "SHA-256 values recorded from the final 2.2.0 release builds. The Linux executable and decoder values are for the stripped files that ship.",
       "linux": {
         "file": "clayfighter64",
-        "sha256": null,
-        "font_decoder_sha256": null
+        "sha256": "bd6435232db6e275f535dbc010e729de570b67d343ded57a5ab2eb943a589fd7",
+        "font_decoder_sha256": "0e881d38f6a2889969fc2707a1f7f506767bde337b3d470dc10c551011733756"
       },
       "linux_libraries": {
-        "libSDL2-2.0.so.0": null,
+        "libSDL2-2.0.so.0": "be6e6f45cb547f155291ce3be5b6a92d6912711c314243cb77d3c8e7a147f1b7",
         "libdbus-1.so.3": "858cf6b6218212c9aba12d1c5394bb73ef76da5de61bee9fa755e6761e836ee4",
-        "libdxcompiler.so": null,
-        "libdxil.so": null
+        "libdxcompiler.so": "f875d0a52f4e69e9de999b7f749414bdc529aa04e9b1bc75802453f81fcd20df",
+        "libdxil.so": "27bed3596bebd053dd56c5542233e83b87820ccb531fbf5438d54de1d9952acd"
       },
       "windows": {
         "file": "clayfighter64.exe",
-        "sha256": null,
-        "font_decoder_sha256": null
+        "sha256": "f51e743511b6afd7d3d1b1f445293e1a0d0f889d5e942dcbf7843e523c22fefb",
+        "font_decoder_sha256": "988e86dfa1f346adabdb0224e4e560bb4594f540a58d74e7ac4f9a41e5154ce5"
       },
-      "windows_dlls": null
+      "windows_dlls": {
+        "concrt140.dll": "2405355f0a58067b258f8df33c327e3a3d716eaac5a3a5aebb757842d85bd376",
+        "dxcompiler.dll": "15304a82c8a61db615a83961d8967a5c468ae7ce77b86d8e9b3dec60f7ae2166",
+        "dxil.dll": "2c70d034d38b06c6a1161efb9246cce296be248ff52eff6c1b587ce150e5f36d",
+        "msvcp140.dll": "0f885b509a685d2bbfa652fed26b5fb31d88fbdab0a978c641d1c7b8aa460aa9",
+        "msvcp140_1.dll": "bfad5aef4c63a669e3c140655cdfdf395b6c979b400a447bd5dcb65ed8826c3d",
+        "msvcp140_2.dll": "3ea06f0ee098b4823cb79599df3780e7f23cce52c19aac31d2a0d47efe33a5e9",
+        "msvcp140_atomic_wait.dll": "640b2aefced484d0368eea5bdd06addd0658a3a70a49256e560d6923b404a479",
+        "msvcp140_codecvt_ids.dll": "f2069a52880ec885ee7f0511186100eb7fada0411a2b4948fafea7735b878a18",
+        "SDL2.dll": "0dd1ea6a6bf86a01a9ef0cff4247c446760f955e276e874a9db8e51ab8afe99f",
+        "vccorlib140.dll": "19839407c3fdbc824e5bce189bf68ddf8097f12ec28b757797ffa0415c144ddd",
+        "vcruntime140.dll": "d5e4d9a3e835fa679450145d6a7d94e36573a509317111904d9b3712c30d9066",
+        "vcruntime140_1.dll": "1f2d41c4aa5db0bc33ebf7b66d72943a817d7ce6cbe880502a9403823633093f",
+        "vcruntime140_threads.dll": "219915cf20822f34d5e7c1fdd4e21ae7f3396881096c51036225fb8f84b47afa"
+      }
     }
   }
 }

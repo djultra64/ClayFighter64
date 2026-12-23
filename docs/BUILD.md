@@ -10,8 +10,9 @@ locally from your own ROMs. Keep those translations and extracted data private.
 Use the exact revisions and nested repositories in
 [`config/dependencies-2.2.0.json`](../config/dependencies-2.2.0.json).
 Set `CLAY_SDK_ROOT` to an SDK with `deps/N64Recomp`, `deps/N64ModernRuntime`,
-`deps/rt64` and `deps/spimdisasm`. A prepared SDK source export can be used
-instead of assembling the pinned repositories manually. Preserve upstream
+`deps/rt64` and `deps/spimdisasm`. The 2.2.0 release reattaches the unchanged
+`clayfighter64-2.0-sdk-source.tar.gz`, which holds these same revisions and
+can be used instead of assembling the repositories manually. Preserve upstream
 licenses and keep source trees read-only during the host build.
 
 Build N64Recomp and RSPRecomp with their upstream CMake instructions. Install
