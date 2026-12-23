@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Repair linked-list removal and optionally trace an immutable SDK queue copy; ClayTality 64 by djultra64."""
+"""Repair linked-list removal and optionally trace an immutable SDK queue copy; ClayFighter 64 by djultra64."""
 import argparse
 import hashlib
 from pathlib import Path

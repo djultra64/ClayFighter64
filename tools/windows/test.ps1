@@ -1,9 +1,9 @@
 # Hidden native verification only; ClayFighter 64 by djultra64.
-param([string]$Root='C:\Users\ryarcade\Documents\Codex\ClayTality64', [string]$CMake='C:\Users\ryarcade\Documents\Codex\Tetrisphere-M1\tools\cmake-3.31.8-windows-x86_64\bin\cmake.exe', [string]$Version='development')
+param([string]$Root=([IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))), [string]$CTest='ctest.exe', [string]$Version='development')
 $ErrorActionPreference='Stop'
 Set-Location $Root
 $ErrorActionPreference='Continue'
-& $CMake.Replace('cmake.exe','ctest.exe') --test-dir build -C Release --output-on-failure *> tests.log
+& $CTest --test-dir build -C Release --output-on-failure *> tests.log
 $testCode=$LASTEXITCODE
 $ErrorActionPreference='Stop'
 Get-Content tests.log

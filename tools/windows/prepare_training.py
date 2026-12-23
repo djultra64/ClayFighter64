@@ -2,6 +2,7 @@
 """Prepare current private Training contracts for the Windows transfer. djultra64."""
 from pathlib import Path
 import argparse
+import os
 import subprocess
 import sys
 
@@ -10,8 +11,10 @@ ROOT=Path(__file__).resolve().parents[2]
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--sdk-root',type=Path,default=Path('/tmp/Blast Corps source review b48mc3gh/independent SDK'))
+    parser.add_argument('--sdk-root', type=Path, default=os.getenv('CLAY_SDK_ROOT') or None,
+                        required=not os.getenv('CLAY_SDK_ROOT'), help='Prepared SDK (default CLAY_SDK_ROOT).')
     args=parser.parse_args()
+    args.sdk_root = args.sdk_root.resolve()
     destination=ROOT/'generated/windows_training_guest.cpp'
     subprocess.run([sys.executable,str(ROOT/'tools/verify_training.py'),'--sdk-root',str(args.sdk_root),
                     '--prepare-only',str(destination)],check=True,cwd=ROOT)

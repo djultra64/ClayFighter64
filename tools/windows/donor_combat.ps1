@@ -1,5 +1,5 @@
 # Actual logical-button hidden donor combat verification; djultra64.
-param([string]$Root='C:\Users\ryarcade\Documents\Codex\ClayTality64', [int[]]$Rows=@(0,1,2,3), [int]$Seconds=70, [switch]$Extended)
+param([string]$Root=([IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))), [int[]]$Rows=@(0,1,2,3), [int]$Seconds=70, [switch]$Extended)
 $ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';Set-Location $Root
 $env:CLAY_TRACE_GAME='1';$env:CLAY_TRACE_INPUT='1';$env:CLAY_TRACE_INTERPOLATION='1'
 $reports=@()

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Launch the locally built ClayTality 64 with the verified original ROM.
+"""Launch the locally built ClayFighter 64 with the verified original ROM.
 
 Project work: djultra64. ROM data remains local and ignored by Git.
 """
@@ -16,7 +16,7 @@ from probes.feasibility import load_rom
 def main():
     binary = ROOT / 'build/claytality64'
     if not binary.is_file():
-        raise SystemExit('Build claytality64 first with CMake.')
+        raise SystemExit('Build ClayFighter 64 first with CMake.')
     image = load_rom(ROOT / 'Clay Fighter 63 1-3 (USA).zip')
     if hashlib.sha256(image).hexdigest() != '357f26c6cd72559c5c05e8c2df46369624630dbcb1c02b3b6f3338f6ac79af07':
         raise SystemExit('Unsupported ROM revision; expected original 63⅓ USA.')

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Create an optional RT64 observer copy without changing graphics behavior.
-ClayTality 64 diagnostics by djultra64. Original RT64 attribution is retained.
+ClayFighter 64 diagnostics by djultra64. Original RT64 attribution is retained.
 """
 import argparse
 import hashlib

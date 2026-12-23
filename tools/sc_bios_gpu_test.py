@@ -43,7 +43,7 @@ run
     if time.monotonic()-start>a.seconds+30:raise RuntimeError('Private biography test timed out')
     if marker.exists() and points and time.time()-float(marker.read_text())>=points[0]:
      point=points.pop(0);ids=subprocess.run(['xdotool','search','--name','ClayFighter 64'],env=env,text=True,capture_output=True).stdout.split()
-     if not ids:ids=subprocess.run(['xdotool','search','--name','ClayTality'],env=env,text=True,capture_output=True).stdout.split()
+     if not ids:ids=subprocess.run(['xdotool','search','--name','ClayFighter'],env=env,text=True,capture_output=True).stdout.split()
      if ids:
       image=out/f'frame-scene-{point}.png';subprocess.run(['import','-window',ids[-1],str(image)],env=env,check=True);captured.append(str(image))
     time.sleep(.1)

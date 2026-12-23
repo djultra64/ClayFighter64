@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Extract authentic private idle pieces using the original loader/sequence/sprite parser; djultra64."""
 from pathlib import Path
-import re,subprocess
+import os,re,subprocess
 ROOT=Path(__file__).resolve().parents[1];OUT=ROOT/'local/sc_portraits';OUT.mkdir(parents=True,exist_ok=True)
 funcs={}
 for p in(ROOT/'generated/guest').glob('funcs_*.c'):
@@ -18,6 +18,7 @@ for n,body in added.items():
  s=re.sub(r'void '+n+r'\(uint8_t\*,recomp_context\*\) \{[^\n]*\}\n','',s)
  s=s[:-2]+body+'\n}\n'
 (OUT/'guest.cpp').write_text(s)
-sdk='/tmp/Blast Corps source review b48mc3gh/independent SDK/deps/N64ModernRuntime/N64Recomp/include'
+sdk_root=Path(os.getenv('CLAY_SDK_ROOT') or '/tmp/Blast Corps source review b48mc3gh/independent SDK')
+sdk=str(sdk_root/'deps/N64ModernRuntime/N64Recomp/include')
 subprocess.run(['g++','-std=c++20','-O1','-g','-I'+sdk,'-I'+str(ROOT/'generated/guest'),str(ROOT/'tests/sc_portrait_native.cpp'),str(ROOT/'host/sc_assets.cpp'),str(OUT/'guest.cpp'),'-o',str(OUT/'extract')],check=True)
 for ident in [6,11,12,16]:subprocess.run([str(OUT/'extract'),str(ROOT/'analysis/sc_assets/asset-image.z64'),str(ident),str(OUT)],cwd=ROOT,check=True,timeout=30)

@@ -1,5 +1,5 @@
-# Hidden hardware boot test; ClayTality 64 by djultra64.
-param([string]$Root='C:\Users\ryarcade\Documents\Codex\ClayTality64', [string]$Profile='original', [int]$Seconds=35, [string]$InputScript='')
+# Hidden hardware boot test; ClayFighter 64 by djultra64.
+param([string]$Root=([IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))), [string]$Profile='original', [int]$Seconds=35, [string]$InputScript='')
 $ErrorActionPreference='Stop'
 Set-Location $Root
 $env:CLAY_TRACE_GAME='1';$env:CLAY_TRACE_INPUT='1';$env:CLAY_TRACE_INTERPOLATION='1'

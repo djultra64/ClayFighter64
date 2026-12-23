@@ -1,28 +1,45 @@
-*.zip
-*.z64
-*.n64
-*.v64
-probe-output/
-__pycache__/
-generated/
-build/
-local/
+# Private inputs, local builds and investigation records
+/analysis/
+/build/
+/generated/
+/local/
+/probe-output/
+/recompdata/
+/ClayFighter64-data/
+/ROMs/
+/roms/
+/Chats de Codex/
+/.superpowers/
+/AGENTS.md
+/LEEME.txt
+/probes/LEEME.txt
+/Probar High Five.sh
+/tools/windows_remote.py
+
+# Empty upstream placeholder. The zstd notices are one directory higher.
+/licenses/RT64/src/contrib/zstd/build/LICENSE
+
+# Cartridge images and archives
+*.[zZ]64
+*.[nN]64
+*.[vV]64
+*.[cC]64
+*.[rR][oO][mM]
+*.[zZ][iI][pP]
+
+# Installer shortcuts and Windows reports
+/ClayFighter 64.desktop
+/ClayFighter 64.lnk
+/windows-boot-*.json
+/windows-donor-*.json
+/windows-tests.json
+
+# Runtime, Python and editor state
+*.tmp
 *.log
-analysis/*rdram*.bin
-analysis/unlock_filter_native.cpp
-analysis/unlock_selection_test
-analysis/sc_assets/
-analysis/sc_loader/
-analysis/sc_sequences/
-analysis/font_private/
-
-analysis/**/rdram*.bin
-
-# Private investigation evidence, user ROMs, assets and runtime state.
-analysis/*
-!analysis/sdk_matches.json
 imgui.ini
-AGENTS.md
-LEEME.txt
-Probar High Five.sh
-tools/windows_remote.py
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.DS_Store
+Thumbs.db

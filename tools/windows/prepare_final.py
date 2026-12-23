@@ -1,7 +1,13 @@
 #!/usr/bin/env python3
 """Prepare private original native final fixtures for Windows; djultra64."""
 from pathlib import Path
+import argparse
+import os
 import re,ast
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--sdk-root', type=Path, default=os.getenv('CLAY_SDK_ROOT') or None,
+                    required=not os.getenv('CLAY_SDK_ROOT'), help='Prepared SDK (default CLAY_SDK_ROOT).')
+sdk = parser.parse_args().sdk_root.resolve()
 root=Path(__file__).resolve().parents[2];functions={}
 for path in (root/'generated/guest').glob('funcs_*.c'):
  for m in re.finditer(r'RECOMP_FUNC void func_(800[0-9A-F]+)\([^\n]*\).*?;\}',path.read_text(),re.S):functions[m[1]]=m[0]
@@ -16,7 +22,6 @@ write('windows_memory_budget_guest.cpp',[functions[n]for n in list_from('tools/v
 ui=[]
 for n in list_from('tools/verify_ui_background.py','names'):
  b=functions[n];b=re.sub(r'clay::ui::draw_(?:fullscreen_fill|transition_band)\(rdram,\s*ctx,\s*&?(func_[0-9A-Fa-f]+)\);',r'\1(rdram,ctx);',b);b=re.sub(r'^.*clay::ui::.*\n','',b,flags=re.M);ui.append(b)
-sdk=Path('/tmp/Blast Corps source review b48mc3gh/independent SDK')
 rdp=(sdk/'deps/rt64/src/hle/rt64_rdp.cpp').read_text()
 fillrect=rdp[rdp.index('void RDP::fillRect(int32_t ulx, int32_t uly, int32_t lrx, int32_t lry,'):]
 quantizer=re.search(r'if \(\(mode == G_CYC_COPY\) \|\| \(mode == G_CYC_FILL\)\) \{([^}]+)\}',fillrect)

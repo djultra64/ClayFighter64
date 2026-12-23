@@ -25,6 +25,7 @@ def write_changed(path, contents):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--sdk', type=Path, required=True)
+    parser.add_argument('--n64recomp', type=Path, help='Override SDK/toolchain/n64recomp-build/N64Recomp.')
     args = parser.parse_args()
     sdk = args.sdk.resolve()
     sys.path.insert(0, str(sdk / 'deps/spimdisasm'))
@@ -48,7 +49,7 @@ def main():
         assert image[offset:offset+4].hex() == hook['expected_rom_word']
     ctx = common.Context()
     ctx.changeGlobalSegmentRanges(0, len(image), 0x80000000, 0x80800000)
-    matches = json.loads((ROOT / 'analysis/sdk_matches.json').read_text())
+    matches = json.loads((ROOT / 'config/sdk_matches.json').read_text())
     named = {}
     for record in matches:
         if record['confidence'] == 'high' and len(record['addresses']) == 1:
@@ -118,7 +119,8 @@ def main():
     # changes; never compile stale guest bodies alongside the new headers.
     for stale in stage.glob('funcs_*.c'):
         stale.unlink()
-    result = subprocess.run([str(sdk / 'toolchain/n64recomp-build/N64Recomp'),
+    compiler = args.n64recomp or sdk / 'toolchain/n64recomp-build/N64Recomp'
+    result = subprocess.run([str(compiler.resolve()),
                              str(out / 'cpu.toml')], capture_output=True, text=True)
     (out / 'recompile.log').write_text(result.stdout + result.stderr)
     if result.returncode:

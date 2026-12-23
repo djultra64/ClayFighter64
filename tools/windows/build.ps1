@@ -1,5 +1,5 @@
 # Isolated MSVC native build; ClayFighter 64 by djultra64.
-param([string]$Root='C:\Users\ryarcade\Documents\Codex\ClayTality64', [string]$CMake='C:\Users\ryarcade\Documents\Codex\Tetrisphere-M1\tools\cmake-3.31.8-windows-x86_64\bin\cmake.exe', [string]$Runtime, [string]$RT64, [string]$RT64Build, [string]$SDL)
+param([string]$Root=([IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))), [string]$CMake='cmake.exe', [string]$Runtime, [string]$RT64, [string]$RT64Build, [string]$SDL)
 $ErrorActionPreference='Stop'
 Set-Location $Root
 if(Test-Path 'host\training_guest.cpp') {

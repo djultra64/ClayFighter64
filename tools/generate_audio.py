@@ -18,6 +18,7 @@ expected = [0x1118, 0x1470, 0x11DC, 0x1B38, 0x1214, 0x187C, 0x1254, 0x12D0,
             0x12EC, 0x1328, 0x140C, 0x1294, 0x1E24, 0x138C, 0x170C, 0x144C]
 if targets != expected or text[:8] != bytes.fromhex('2018036020170f90'):
     raise SystemExit('Unexpected ROM audio microcode; refusing mismatched generation')
+(ROOT / 'generated').mkdir(parents=True, exist_ok=True)
 subprocess.run([str(args.rsp_recomp.resolve()), str(ROOT / 'config/audio-rsp.toml')],
                cwd=ROOT, check=True)
 output = ROOT / 'generated/audio.cpp'
@@ -42,5 +43,6 @@ evidence = {
     'generated_sha256': hashlib.sha256(output.read_bytes()).hexdigest(),
     'generation_exit_code': 0,
 }
+(ROOT / 'analysis').mkdir(parents=True, exist_ok=True)
 (ROOT / 'analysis/audio-evidence.json').write_text(json.dumps(evidence, indent=2) + '\n')
 print(f'Generated {output} from original audio microcode ({len(text):#x} bytes)')
