@@ -1,3 +1,4 @@
+$ErrorActionPreference = 'Stop'
 $BasePath = $env:CLAY_BASE_ROM
 $SculptorPath = $env:CLAY_SC_ROM
 Add-Type -AssemblyName System.Windows.Forms
@@ -60,5 +61,8 @@ $form.AcceptButton = $install
 $form.CancelButton = $cancel
 if ($form.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
     ConvertTo-Json -InputObject @($fields[0].Text, $fields[1].Text) -Compress
+} else {
+    # Distinguish a cancelled dialog from a failed one with no output.
+    '[]'
 }
 $form.Dispose()

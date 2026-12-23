@@ -1,0 +1,197 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "ClayFighter 64",
+  "repo": "djultra64/ClayFighter64",
+  "inputs": [
+    {
+      "id": "game", "role": "game",
+      "label": "ClayFighter 63⅓ (USA) ROM (.z64, .n64 or .v64)",
+      "help": "Your own unmodified USA cartridge dump. Both games are needed.",
+      "formats": [{ "type": "file", "extensions": ["z64", "n64", "v64", "c64", "c"] }],
+      "check": { "n64_id": "CF", "ids": ["NCFE"] },
+      "dumps": [
+        { "name": "USA", "size": 12582912, "crc32": "3fa647dd" },
+        { "name": "USA", "size": 12582912, "crc32": "e7c70f25" },
+        { "name": "USA", "size": 12582912, "crc32": "82315a9d" }
+      ]
+    },
+    {
+      "id": "sculptor", "role": "game",
+      "label": "ClayFighter: Sculptor's Cut (USA) ROM (.z64, .n64 or .v64)",
+      "help": "Your own unmodified USA cartridge dump. It adds the four extra fighters.",
+      "formats": [{ "type": "file", "extensions": ["z64", "n64", "v64", "c64", "c"] }],
+      "check": { "n64_id": "C2", "ids": ["NC2E"] },
+      "dumps": [
+        { "name": "USA", "size": 16777216, "crc32": "434de656" },
+        { "name": "USA", "size": 16777216, "crc32": "f59fd73e" },
+        { "name": "USA", "size": 16777216, "crc32": "fac935dc" }
+      ]
+    }
+  ],
+  "start": { "program": ["clayfighter64.exe", "ClayFighter64-x86_64.AppImage", "ClayFighter64.sh"] },
+  "prepare": {
+    "program": ["python/python.exe", "ClayFighter64-x86_64.AppImage", "ClayFighter64.sh"],
+    "args": ["{install}/tools/release/import_assets.py", "--prepare", "--game={input:game}", "--sculptor={input:sculptor}"],
+    "label": "Characters, portraits and biographies from your two ROMs",
+    "done": [
+      "{data}/imported/base.z64",
+      "{data}/imported/asset-image-roster.z64",
+      "{data}/imported/bios.bin",
+      "{data}/imported/manifest.json"
+    ],
+    "keeps_copy": true
+  },
+  "config": [
+    { "id": "main", "format": "ini", "file": [{ "path": "{data}/settings/display.cfg" }] },
+    { "id": "options", "format": "ini", "file": [{ "path": "{data}/settings/native-options.cfg" }] },
+    { "id": "controls", "format": "ini", "file": [{ "path": "{data}/settings/controls.cfg" }] }
+  ],
+  "settings": [
+    { "id": "fullscreen", "label": "Window", "group": "Display",
+      "choices": [
+        { "label": "Windowed", "set": { "fullscreen": "0" } },
+        { "label": "Full screen", "set": { "fullscreen": "1" } }
+      ], "defaults": { "fullscreen": "0" } },
+    { "id": "resolution", "label": "Resolution", "group": "Display",
+      "choices": [
+        { "label": "480p", "set": { "render_height": "480" } },
+        { "label": "720p", "set": { "render_height": "720" } },
+        { "label": "1080p", "set": { "render_height": "1080" } },
+        { "label": "1440p", "set": { "render_height": "1440" } },
+        { "label": "4K", "set": { "render_height": "2160" } }
+      ], "defaults": { "render_height": "720" } },
+    { "id": "aspect", "label": "Aspect Ratio", "group": "Display",
+      "choices": [
+        { "label": "16:9", "set": { "widescreen": "1" } },
+        { "label": "4:3", "set": { "widescreen": "0" } }
+      ], "defaults": { "widescreen": "1" } },
+    { "id": "framerate", "label": "Frame Rate", "group": "Display",
+      "help": "Higher rates smooth the picture. Game speed stays the same.",
+      "choices": [
+        { "label": "Original", "set": { "refresh": "0" } },
+        { "label": "60 FPS", "set": { "refresh": "60" } },
+        { "label": "120 FPS", "set": { "refresh": "120" } }
+      ], "defaults": { "refresh": "60" } },
+    { "id": "filter", "label": "Texture Filter", "group": "Display",
+      "choices": [
+        { "label": "Original", "set": { "filter": "0" } },
+        { "label": "Nearest", "set": { "filter": "1" } },
+        { "label": "Linear", "set": { "filter": "2" } }
+      ], "defaults": { "filter": "0" } },
+    { "id": "msaa", "label": "Anti-aliasing", "group": "Display",
+      "choices": [
+        { "label": "Off", "set": { "msaa": "0" } },
+        { "label": "2x MSAA", "set": { "msaa": "2" } },
+        { "label": "4x MSAA", "set": { "msaa": "4" } },
+        { "label": "8x MSAA", "set": { "msaa": "8" } }
+      ], "defaults": { "msaa": "0" } },
+
+    { "id": "music", "label": "Music Volume", "group": "Sound", "in": "options",
+      "choices": [
+        { "label": "Off", "set": { "music_volume": "0" } },
+        { "label": "25%", "set": { "music_volume": "8192" } },
+        { "label": "50%", "set": { "music_volume": "16384" } },
+        { "label": "75%", "set": { "music_volume": "24576" } },
+        { "label": "100%", "set": { "music_volume": "32767" } }
+      ], "defaults": { "music_volume": "32767" } },
+    { "id": "effects", "label": "Effects and Voice Volume", "group": "Sound", "in": "options",
+      "choices": [
+        { "label": "Off", "set": { "sfx_voice_volume": "0" } },
+        { "label": "25%", "set": { "sfx_voice_volume": "8192" } },
+        { "label": "50%", "set": { "sfx_voice_volume": "16384" } },
+        { "label": "75%", "set": { "sfx_voice_volume": "24576" } },
+        { "label": "90%", "set": { "sfx_voice_volume": "29491" } },
+        { "label": "100%", "set": { "sfx_voice_volume": "32767" } }
+      ], "defaults": { "sfx_voice_volume": "29491" } },
+
+    { "id": "health_meter", "label": "Health Meter", "group": "Fight Screen", "in": "options",
+      "choices": [
+        { "label": "On", "set": { "health_meter": "1" } },
+        { "label": "Off", "set": { "health_meter": "0" } }
+      ], "defaults": { "health_meter": "1" } },
+    { "id": "super_meter", "label": "Super Meter", "group": "Fight Screen", "in": "options",
+      "choices": [
+        { "label": "On", "set": { "super_meter": "1" } },
+        { "label": "Off", "set": { "super_meter": "0" } }
+      ], "defaults": { "super_meter": "1" } },
+    { "id": "stun_meter", "label": "Stun Meter", "group": "Fight Screen", "in": "options",
+      "choices": [
+        { "label": "On", "set": { "stun_meter": "1" } },
+        { "label": "Off", "set": { "stun_meter": "0" } }
+      ], "defaults": { "stun_meter": "1" } },
+    { "id": "character_picture", "label": "Character Picture", "group": "Fight Screen", "in": "options",
+      "choices": [
+        { "label": "On", "set": { "character_picture": "1" } },
+        { "label": "Off", "set": { "character_picture": "0" } }
+      ], "defaults": { "character_picture": "1" } },
+
+    { "id": "prompts", "label": "Button Prompts", "group": "Controls", "in": "controls",
+      "help": "Automatic follows the controller you used last.",
+      "choices": [
+        { "label": "Automatic", "set": { "family": "auto" } },
+        { "label": "Xbox", "set": { "family": "xbox" } },
+        { "label": "PlayStation", "set": { "family": "playstation" } },
+        { "label": "Nintendo Switch", "set": { "family": "switch" } }
+      ], "defaults": { "family": "auto" } },
+    { "id": "keyboard", "label": "Keyboard", "group": "Controls", "in": "controls",
+      "help": "Player 1, keyboard keys only. Change controller buttons and player 2 in the game's Options.",
+      "bindings": {
+        "max": 1,
+        "names": { "Shift": "Left Shift", "Ctrl": "Left Ctrl", "Alt": "Left Alt" },
+        "actions": [
+          { "label": "Primary Action", "key": "key.primary" },
+          { "label": "Secondary Action", "key": "key.secondary" },
+          { "label": "Start", "key": "key.start" },
+          { "label": "Z Trigger", "key": "key.trigger" },
+          { "label": "L Shoulder", "key": "key.left_shoulder" },
+          { "label": "R Shoulder", "key": "key.right_shoulder" },
+          { "label": "C Up", "key": "key.c_up" },
+          { "label": "C Down", "key": "key.c_down" },
+          { "label": "C Left", "key": "key.c_left" },
+          { "label": "C Right", "key": "key.c_right" },
+          { "label": "Move Up", "key": "key.up" },
+          { "label": "Move Down", "key": "key.down" },
+          { "label": "Move Left", "key": "key.left" },
+          { "label": "Move Right", "key": "key.right" },
+          { "label": "Restart Training", "key": "key.training_restart" },
+          { "label": "Training Pause", "key": "key.training_pause" }
+        ]
+      },
+      "defaults": {
+        "key.primary": "Z", "key.secondary": "X", "key.start": "Return", "key.trigger": "Left Shift",
+        "key.left_shoulder": "Q", "key.right_shoulder": "E",
+        "key.c_up": "I", "key.c_down": "K", "key.c_left": "J", "key.c_right": "L",
+        "key.up": "Up", "key.down": "Down", "key.left": "Left", "key.right": "Right",
+        "key.training_restart": "F5", "key.training_pause": "Escape"
+      } }
+  ],
+  "groups": [{ "id": "Fight Screen", "advanced": true }],
+  "saves": ["{data}/settings"],
+  "folders": {
+    "data": [{ "path": "{data}" }],
+    "settings": [{ "path": "{data}/settings" }],
+    "logs": [{ "path": "{data}/logs" }],
+    "game": [{ "path": "{data}/imported" }]
+  },
+  "actions": [
+    { "id": "settings", "label": "Settings Folder", "open": "settings" },
+    { "id": "logs", "label": "Logs", "open": "logs" },
+    { "id": "cache", "label": "Shader Cache", "help": "Clear it only if graphics look wrong after an update.", "clear": "data/cache" }
+  ],
+  "exit_codes": {
+    "74": "Its prepared game data is missing or damaged. Set the game up again with both USA ROMs.",
+    "75": "It couldn't start Vulkan. Update your graphics driver."
+  },
+  "looks": { "graphics": "vulkan" },
+  "mods": false,
+  "system": {
+    "windows": { "version": "10", "graphics": { "vulkan": "1.2" } },
+    "linux": { "glibc": "2.35", "graphics": { "vulkan": "1.2" } },
+    "minimum": {
+      "os": "Windows 10 or 11 (64-bit), or 64-bit Linux",
+      "cpu": "x86-64 with SSSE3 and SSE4.1",
+      "gpu": "A graphics card and driver with Vulkan 1.2"
+    }
+  }
+}
