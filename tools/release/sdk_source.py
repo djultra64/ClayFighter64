@@ -1,89 +1,110 @@
 #!/usr/bin/env python3
 """Archive prepared third-party sources and recipes for an explicit version. djultra64."""
 import argparse
-import hashlib
-import json
+import os
 from pathlib import Path
 import sys
 import tarfile
 
-ROOT=Path(__file__).resolve().parents[2]
-sys.path.insert(0,str(ROOT))
-from tools.release.public_files import ROM_SUFFIXES, release_version, write_checksums
-SDK=Path('/tmp/Blast Corps source review b48mc3gh/independent SDK')
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from tools.release.public_files import (
+    ROM_SUFFIXES, dependency_record, exclusive_archive, public_tree, reject_link, release_version,
+    verify_archive, write_checksums,
+)
 
 
 def clean(info):
-    # Upstream analysis/ packages (spimdisasm) and build/cmake directories contain required source recipes (zstd,
-    # for example), so exclude CMake outputs rather than all directories named build.
-    if any(part in ('.git','__pycache__','CMakeFiles') for part in Path(info.name).parts):
+    # Upstream analysis/ packages and build/cmake directories contain required source recipes.
+    path = Path(info.name)
+    if any(part in ('.git', '__pycache__', 'CMakeFiles') for part in path.parts):
         return None
-    if Path(info.name).name=='CMakeCache.txt':return None
-    if info.issym() or info.islnk() or Path(info.name).suffix.lower() in ROM_SUFFIXES:
+    if path.name == 'CMakeCache.txt' or info.issym() or info.islnk() or path.suffix.lower() in ROM_SUFFIXES:
         return None
-    info.uid=0;info.gid=0;info.uname='';info.gname=''
+    info.uid = info.gid = 0
+    info.uname = info.gname = ''
     return info
 
 
-def shared_sources(record):
-    filenames=['sdl2-compat-2.32.70.tar.gz','SDL3-3.4.12.tar.gz','dbus-1.16.2.tar.xz']
-    windows_sdl=record.get('windows_shared',{}).get('SDL2')
-    if windows_sdl:
-        source=record.get('windows_shared_source',{}).get('SDL2',{})
-        filename='SDL2-'+windows_sdl+'.tar.gz'
-        if source.get('archive')!=filename or not source.get('sha256'):
-            raise ValueError('Record the exact Windows SDL2 source archive and SHA-256 before packaging.')
-        filenames.append(filename)
-    recorded=record.get('verification',{}).get('selected_source_and_installer_archives',{})
-    result=[]
-    for filename in filenames:
-        path=ROOT/'local'/filename
-        expected=recorded.get(filename,{}).get('sha256')
-        if filename.startswith('SDL2-'):
-            expected=record['windows_shared_source']['SDL2']['sha256']
-        if not path.is_file():raise ValueError(f'Missing matching dependency source: {filename}')
-        if expected and hashlib.sha256(path.read_bytes()).hexdigest()!=expected:
-            raise ValueError(f'Dependency source SHA-256 mismatch: {filename}')
-        result.append(path)
-    return result
+def shared_sources(record, directory, problems):
+    linux = record['linux_shared']
+    dbus = linux['dbus']
+    names = (
+        f"SDL2-{linux['SDL2']}.tar.gz",
+        f"SDL2-{record['windows_shared']['SDL2']}.tar.gz",
+        f'dbus-{dbus}.tar.xz',
+    )
+    sources = []
+    for name in dict.fromkeys(names):
+        if Path(name).name != name:
+            raise ValueError(f'Invalid dependency filename: {name}')
+        path = directory / name
+        if not path.is_file():
+            problems.append(f'Missing matching dependency source: {path}')
+            continue
+        try:
+            reject_link(path)
+            verify_archive(path, record, name)
+        except ValueError as error:
+            problems.append(str(error))
+        sources.append(path)
+    return sources
 
 
-def build(version='1.0',sdk=SDK,output=None,dependencies=None):
-    version=release_version(version)
-    output=Path(output or ROOT/'local/releases'/version/('clayfighter64-'+version+'-sdk-source.tar.gz')).resolve()
+def build(version, sdk, source_dir, output=None, dependencies=None):
+    version = release_version(version)
+    output = (output or ROOT / 'local/releases' / version / f'clayfighter64-{version}-sdk-source.tar.gz')
+    output = output.parent.resolve() / output.name
     if not output.is_relative_to(ROOT):
         raise ValueError('SDK staging must remain inside the game folder.')
-    dependencies=Path(dependencies or ROOT/'config'/('dependencies-'+version+'.json'))
-    if not dependencies.is_file():
-        raise ValueError(f'Record exact dependencies for this version before packaging: {dependencies}')
-    sources=shared_sources(json.loads(dependencies.read_text()))
-    if output.exists():
-        raise ValueError(f'Refusing to overwrite SDK archive: {output}')
-    output.parent.mkdir(parents=True,exist_ok=True)
-    with tarfile.open(output,'w:gz') as archive:
-        for source in ['N64ModernRuntime','N64Recomp','rt64','spimdisasm']:
-            archive.add(Path(sdk)/'deps'/source,arcname='sdk/deps/'+source,filter=clean)
-        archive.add(Path(sdk)/'RT64-SOURCE-PATCH.json',arcname='sdk/RT64-SOURCE-PATCH.json',filter=clean)
-        archive.add(dependencies,arcname='sdk/dependencies-'+version+'.json',filter=clean)
-        # Prepared SDK inputs include prebuilt DXC; retain its authentic notice
-        # and the complete release dependency notice inventory beside sources.
-        archive.add(ROOT/'licenses',arcname='sdk/licenses',filter=clean)
+    dependencies = dependencies or ROOT / 'config' / f'dependencies-{version}.json'
+    problems = []
+    if output.exists() or output.is_symlink():
+        problems.append(f'Refusing to overwrite SDK archive: {output}')
+    trees = [sdk / 'deps' / name for name in ('N64ModernRuntime', 'N64Recomp', 'rt64', 'spimdisasm')]
+    for directory in (*trees, ROOT / 'licenses'):
+        if not directory.is_dir():
+            problems.append(f'Missing directory: {directory}')
+    patch = sdk / 'RT64-SOURCE-PATCH.json'
+    for path in (patch, dependencies):
+        if not path.is_file():
+            problems.append(f'Missing file: {path}')
+    sources = []
+    if dependencies.is_file():
+        record = dependency_record(dependencies, version)
+        sources = shared_sources(record, source_dir, problems)
+    if problems:
+        raise ValueError('SDK preflight failed:\n' + '\n'.join(problems))
+
+    for path in (*trees, dependencies, patch):
+        reject_link(path)
+    notices = list(public_tree(ROOT, 'licenses'))
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with exclusive_archive(output) as stream, tarfile.open(fileobj=stream, mode='w:gz') as archive:
+        for source in trees:
+            archive.add(source, arcname='sdk/deps/' + source.name, filter=clean)
+        archive.add(patch, arcname='sdk/RT64-SOURCE-PATCH.json', filter=clean)
+        archive.add(dependencies, arcname=f'sdk/dependencies-{version}.json', filter=clean)
+        for notice in notices:
+            archive.add(notice, arcname='sdk/' + notice.relative_to(ROOT).as_posix(), filter=clean)
         for source in sources:
-            archive.add(source,arcname='sdk/shared-source/'+source.name,filter=clean)
-        for name in ['sdl2','sdl3','dbus']:
-            source=Path('/home/linuxbrew/.linuxbrew/opt')/name
-            archive.add(source/'INSTALL_RECEIPT.json',arcname='sdk/shared-build/'+name+'/INSTALL_RECEIPT.json',filter=clean)
-            archive.add(source/'.brew',arcname='sdk/shared-build/'+name+'/recipes',filter=clean)
+            archive.add(source, arcname='sdk/shared-source/' + source.name, filter=clean)
     write_checksums(output.parent)
     return output
 
 
-if __name__=='__main__':
-    parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--version',default='1.0',type=release_version)
-    parser.add_argument('--sdk-root',type=Path,default=SDK)
-    parser.add_argument('--output',type=Path)
-    parser.add_argument('--dependencies',type=Path,help='Exact dependency record for the binaries being distributed.')
-    args=parser.parse_args()
-    archive=build(args.version,args.sdk_root,args.output,args.dependencies)
-    print(archive,archive.stat().st_size)
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--version', required=True, type=release_version)
+    parser.add_argument('--sdk-root', type=Path, default=os.getenv('CLAY_SDK_ROOT') or None,
+                        required=not os.getenv('CLAY_SDK_ROOT'), help='Prepared SDK (default CLAY_SDK_ROOT).')
+    parser.add_argument('--source-dir', type=Path, default=os.getenv('CLAY_SOURCE_DIR') or ROOT / 'local',
+                        help='Shared source archive cache (CLAY_SOURCE_DIR or local/).')
+    parser.add_argument('--output', type=Path, help='New archive path inside the game folder.')
+    parser.add_argument('--dependencies', type=Path, help='Exact dependency record for the selected version.')
+    args = parser.parse_args()
+    try:
+        archive = build(args.version, args.sdk_root, args.source_dir, args.output, args.dependencies)
+    except (ValueError, OSError, KeyError) as error:
+        parser.error(str(error))
+    print(archive, archive.stat().st_size)
