@@ -10,6 +10,8 @@ set(SDL "${CLAY_SDL}" CACHE PATH "SDL2 developer package")
 if(NOT MSVC)
  message(FATAL_ERROR "This isolated build is for MSVC x64")
 endif()
+# Distributable builds keep local folders out of the executable. OFF adds nothing.
+option(CLAY_RELEASE_BUILD "Build a distributable executable without local paths" OFF)
 add_compile_definitions(NOMINMAX SDL_MAIN_HANDLED)
 add_subdirectory("${RUNTIME}/ultramodern" "${CMAKE_BINARY_DIR}/ultramodern")
 set_property(TARGET ultramodern PROPERTY COMPILE_OPTIONS "")
@@ -34,6 +36,19 @@ foreach(INC src src/hle src/contrib src/contrib/json src/contrib/volk src/contri
  target_include_directories(claytality64 PRIVATE "${RT64}/${INC}")
 endforeach()
 target_link_libraries(claytality64 PRIVATE ultramodern "${RT64_BUILD}/rt64/Release/rt64.lib" "${RT64_BUILD}/rt64/src/contrib/plume/Release/plume.lib" "${RT64_BUILD}/rt64/src/contrib/re-spirv/Release/re-spirv.lib" "${RT64_BUILD}/rt64/src/contrib/nativefiledialog-extended/src/Release/nfd.lib" "${RT64_BUILD}/rt64/src/contrib/zstd/build/cmake/lib/Release/zstd_static.lib" "${SDL}/lib/x64/SDL2.lib" d3d12 dxgi dxguid user32 shell32 ole32 comdlg32 uuid winmm shcore delayimp "${RT64}/src/contrib/dxc/lib/x64/dxcompiler.lib")
+if(CLAY_RELEASE_BUILD)
+ # Added per target because the ultramodern options were cleared above. Keep one
+ # call per prefix: in a CMake list the final backslash would escape the separator.
+ foreach(CLAY_TRIM_ROOT "${CLAY_ROOT}" "${RUNTIME}" "${RT64}")
+  get_filename_component(CLAY_TRIM_PREFIX "${CLAY_TRIM_ROOT}" ABSOLUTE)
+  cmake_path(NATIVE_PATH CLAY_TRIM_PREFIX NORMALIZE CLAY_TRIM_PREFIX)
+  foreach(CLAY_TRIM_TARGET claytality64 ultramodern)
+   target_compile_options(${CLAY_TRIM_TARGET} PRIVATE "/d1trimfile:${CLAY_TRIM_PREFIX}\\")
+  endforeach()
+ endforeach()
+ # Any debug record names the PDB file only, without its folder.
+ target_link_options(claytality64 PRIVATE "/PDBALTPATH:%_PDB%")
+endif()
 add_custom_command(TARGET claytality64 POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different "${RT64_BUILD}/Release/SDL2.dll" "${RT64_BUILD}/Release/dxcompiler.dll" "${RT64_BUILD}/Release/dxil.dll" "$<TARGET_FILE_DIR:claytality64>")
 enable_testing()
 if(EXISTS "${CLAY_ROOT}/generated/windows_training_position_guest.cpp")

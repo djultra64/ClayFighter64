@@ -6,6 +6,31 @@ set(CLAY_SDK_ROOT "/tmp/Blast Corps source review b48mc3gh/independent SDK" CACH
 set(RUNTIME "${CLAY_SDK_ROOT}/deps/N64ModernRuntime")
 set(RT64 "${CLAY_SDK_ROOT}/deps/rt64")
 set(RT64_BUILD "${CLAY_SDK_ROOT}/rt64-build")
+# Host SDL2/dbus locations. Defaults keep the original Homebrew environment.
+set(CLAY_SDL2_INCLUDE_DIR "/home/linuxbrew/.linuxbrew/include/SDL2" CACHE PATH "Directory containing SDL.h")
+set(CLAY_HOST_INCLUDE_DIRS "/home/linuxbrew/.linuxbrew/include;/home/linuxbrew/.linuxbrew/opt/xorgproto/include" CACHE STRING "Extra host include directories (may be empty)")
+set(CLAY_SDL2_LIBRARY "/home/linuxbrew/.linuxbrew/lib/libSDL2.so" CACHE FILEPATH "SDL2 library to link")
+set(CLAY_DBUS_LIBRARY "/home/linuxbrew/.linuxbrew/lib/libdbus-1.so" CACHE FILEPATH "dbus-1 library to link")
+set(CLAY_HOST_LIBRARY_RPATH "/home/linuxbrew/.linuxbrew/lib" CACHE STRING "Build RPATH for the host libraries (may be empty)")
+# Distributable builds hide local folders and look for bundled libraries in lib/
+# beside the executable. Developer builds keep their paths for debugging.
+option(CLAY_RELEASE_BUILD "Build a distributable executable without local paths" OFF)
+if(CLAY_RELEASE_BUILD)
+ # Directory scope covers the host, generated sources and ultramodern. The last
+ # matching prefix wins, so folders that may be nested come after their parent.
+ add_compile_options("-ffile-prefix-map=${CMAKE_SOURCE_DIR}=."
+  "-ffile-prefix-map=${CMAKE_BINARY_DIR}=./build"
+  "-ffile-prefix-map=${CLAY_SDK_ROOT}=./sdk")
+ # Header folders reach the debug line tables too. SDL2 may be inside another one.
+ foreach(CLAY_INCLUDE_DIR IN LISTS CLAY_HOST_INCLUDE_DIRS)
+  if(CLAY_INCLUDE_DIR)
+   add_compile_options("-ffile-prefix-map=${CLAY_INCLUDE_DIR}=./include")
+  endif()
+ endforeach()
+ if(CLAY_SDL2_INCLUDE_DIR)
+  add_compile_options("-ffile-prefix-map=${CLAY_SDL2_INCLUDE_DIR}=./sdl2")
+ endif()
+endif()
 add_subdirectory("${RUNTIME}/ultramodern" "${CMAKE_BINARY_DIR}/ultramodern")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
  "${CMAKE_SOURCE_DIR}/tools/prepare_threadqueue_trace.py"
@@ -35,7 +60,7 @@ add_executable(claytality64 host/main.cpp host/main_menu.cpp host/sc_bios.cpp ho
  "${RUNTIME}/librecomp/src/ultra_translation.cpp"
  "${RUNTIME}/librecomp/src/cont.cpp" "${RUNTIME}/librecomp/src/vi.cpp" ${GUEST})
 target_compile_options(claytality64 PRIVATE -mssse3 -msse4.1 -g)
-target_sources(claytality64 PRIVATE host/portable_paths.cpp host/native_preferences.cpp)
+target_sources(claytality64 PRIVATE host/portable_paths.cpp host/launcher.cpp host/native_preferences.cpp)
 target_sources(claytality64 PRIVATE host/training_guest.cpp)
 target_sources(claytality64 PRIVATE host/training_session.cpp)
 target_sources(claytality64 PRIVATE host/training_preferences.cpp host/move_list.cpp host/training_options.cpp host/training_hud.cpp host/training_stage.cpp host/training_position.cpp)
@@ -75,14 +100,22 @@ target_include_directories(claytality64 PRIVATE host generated/guest
  "${RT64}/src/contrib/plume/contrib/volk"
  "${RT64}/src/contrib/plume/contrib/VulkanMemoryAllocator/include"
  "${RT64}/src/contrib/plume/contrib/Vulkan-Headers/include"
- /home/linuxbrew/.linuxbrew/include/SDL2 /home/linuxbrew/.linuxbrew/include /home/linuxbrew/.linuxbrew/opt/xorgproto/include)
+ "${CLAY_SDL2_INCLUDE_DIR}" ${CLAY_HOST_INCLUDE_DIRS})
 target_link_libraries(claytality64 PRIVATE ultramodern "${RT64_BUILD}/rt64.a"
  "${RT64_BUILD}/src/contrib/re-spirv/libre-spirv.a"
  "${RT64_BUILD}/src/contrib/nativefiledialog-extended/src/libnfd.a"
  "${RT64_BUILD}/src/contrib/zstd/build/cmake/lib/libzstd.a"
  "${RT64_BUILD}/src/contrib/plume/libplume.a"
- /home/linuxbrew/.linuxbrew/lib/libSDL2.so /home/linuxbrew/.linuxbrew/lib/libdbus-1.so pthread dl)
-set_target_properties(claytality64 PROPERTIES BUILD_RPATH "/home/linuxbrew/.linuxbrew/lib;${RT64}/src/contrib/dxc/lib/x64")
+ "${CLAY_SDL2_LIBRARY}" "${CLAY_DBUS_LIBRARY}" pthread dl)
+set(CLAY_BUILD_RPATH ${CLAY_HOST_LIBRARY_RPATH} "${RT64}/src/contrib/dxc/lib/x64")
+if(CLAY_RELEASE_BUILD)
+ # Replaces the build-tree path completely, also with CMAKE_SKIP_BUILD_RPATH=ON.
+ set_target_properties(claytality64 PROPERTIES
+  BUILD_WITH_INSTALL_RPATH ON INSTALL_RPATH_USE_LINK_PATH OFF INSTALL_RPATH "\$ORIGIN/lib")
+ target_link_options(claytality64 PRIVATE -Wl,--enable-new-dtags)
+else()
+ set_target_properties(claytality64 PROPERTIES BUILD_RPATH "${CLAY_BUILD_RPATH}")
+endif()
 target_link_options(claytality64 PRIVATE -Wl,--wrap=osStartThread_recomp -Wl,--wrap=osStopThread_recomp)
 
 enable_testing()
@@ -95,9 +128,9 @@ if(EXISTS "${CMAKE_SOURCE_DIR}/probe-output/base.z64")
  endif()
 endif()
 add_executable(scripted_input_test tests/test_input.cpp host/test_input.cpp)
-target_include_directories(scripted_input_test PRIVATE host "${RUNTIME}/thirdparty/json" /home/linuxbrew/.linuxbrew/include/SDL2)
+target_include_directories(scripted_input_test PRIVATE host "${RUNTIME}/thirdparty/json" "${CLAY_SDL2_INCLUDE_DIR}")
 target_compile_options(scripted_input_test PRIVATE -UNDEBUG)
-target_link_libraries(scripted_input_test PRIVATE /home/linuxbrew/.linuxbrew/lib/libSDL2.so)
+target_link_libraries(scripted_input_test PRIVATE "${CLAY_SDL2_LIBRARY}")
 add_test(NAME two_player_validation_driver COMMAND scripted_input_test "${CMAKE_BINARY_DIR}/scripted-input-fixture.json")
 set_tests_properties(two_player_validation_driver PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
 add_test(NAME rt64_fractional_fighter_matching COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tools/verify_rt64_interpolation.py" --sdk-root "${CLAY_SDK_ROOT}")
@@ -131,15 +164,15 @@ target_include_directories(action_input_test PRIVATE host)
 target_compile_options(action_input_test PRIVATE -UNDEBUG)
 add_test(NAME action_input_mapping COMMAND action_input_test)
 add_executable(sdl_input_test tests/input_sdl.cpp host/input.cpp host/input_sdl.cpp)
-target_include_directories(sdl_input_test PRIVATE host /home/linuxbrew/.linuxbrew/include/SDL2)
+target_include_directories(sdl_input_test PRIVATE host "${CLAY_SDL2_INCLUDE_DIR}")
 target_compile_options(sdl_input_test PRIVATE -UNDEBUG)
-target_link_libraries(sdl_input_test PRIVATE /home/linuxbrew/.linuxbrew/lib/libSDL2.so)
+target_link_libraries(sdl_input_test PRIVATE "${CLAY_SDL2_LIBRARY}")
 add_test(NAME sdl_controller_events COMMAND sdl_input_test)
 set_tests_properties(sdl_controller_events PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
 add_executable(sdl_two_player_test tests/input_two_player.cpp host/input.cpp host/input_sdl.cpp)
-target_include_directories(sdl_two_player_test PRIVATE host /home/linuxbrew/.linuxbrew/include/SDL2)
+target_include_directories(sdl_two_player_test PRIVATE host "${CLAY_SDL2_INCLUDE_DIR}")
 target_compile_options(sdl_two_player_test PRIVATE -UNDEBUG)
-target_link_libraries(sdl_two_player_test PRIVATE /home/linuxbrew/.linuxbrew/lib/libSDL2.so)
+target_link_libraries(sdl_two_player_test PRIVATE "${CLAY_SDL2_LIBRARY}")
 add_test(NAME sdl_two_player_routing COMMAND sdl_two_player_test)
 set_tests_properties(sdl_two_player_routing PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_AUDIODRIVER=dummy")
 add_test(NAME original_secret_character_filter
