@@ -39,7 +39,7 @@ D3D12 Memory Allocator, and dbus. Component names are an index; the original
 license files preserve the actual copyright holders and terms.
 
 The GNU, LLVM/Clang, MSVC, CMake, Ninja, Git, and Python communities and vendors
-provided development tools. OpenAI Codex assisted as described in the README.
+provided development tools. See the README for the AI disclosure.
 
-See LICENSE, NOTICE, bundled licenses/, and the accompanying SDK source archive.
+See LICENSE, NOTICE, bundled licenses/, and the SDK source information in [BUILD.md](docs/BUILD.md).
 Listing or crediting a dependency does not replace its license obligations.

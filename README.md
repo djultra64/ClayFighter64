@@ -6,7 +6,7 @@
 
 # ClayFighter 64
 
-**Version 2.1.1 — Linux and Windows x86-64.** [Published releases](https://github.com/djultra64/ClayFighter64/releases/latest).
+**Version 2.2.0 — Linux and Windows x86-64.** [Published releases](https://github.com/djultra64/ClayFighter64/releases/latest).
 
 A community PC port and fusion of **ClayFighter 63⅓** and **ClayFighter: Sculptor's Cut**, built through static recompilation with N64Recomp, N64ModernRuntime, RSPRecomp, and RT64.
 
@@ -28,6 +28,8 @@ Sculptor's Cut contributes **High Five, Lady Liberty, Lockjaw, and Zappa**, incl
 - **Preserve the game's presentation.** The native menus, clay artwork, fonts, biographies, and animations remain central. The title reads 64, and the PC options extend the original interface.
 - **Require both original games.** Each ROM supplies a different part of the fusion. The installer validates both exact USA revisions and extracts the required data locally.
 
+[Version 2.2](docs/releases/2.2.0-notes.md) adds RecompLauncher support and improves installation, controller profile handling and release packaging.
+
 Version 2.1 improves ROM installation and starts the Windows game without a console window. Version 2.0 adds Training Mode and portable persistence for the original game options.
 
 ## Features
@@ -43,14 +45,24 @@ Version 2.1 improves ROM installation and starts the Windows game without a cons
 
 ## Requirements
 
-- An x86-64 CPU with SSSE3 and SSE4.1, and a GPU/driver supporting Vulkan.
-- Linux: X11 or XWayland, Python 3.10 or later for installation and launch, and the system runtime versions listed in [installation requirements](docs/INSTALL.md).
+- An x86-64 CPU with SSSE3 and SSE4.1, and a GPU/driver supporting Vulkan 1.2.
+- Linux requires glibc 2.35+, X11 or XWayland and Python 3.10+ for installation and launch. SDL 2.32.10 is bundled. See [installation requirements](docs/INSTALL.md).
 - Windows: Windows 10/11 x64. The installer includes its own Python runtime and the required release DLLs.
 - **BOTH of your own supported USA ROMs: ClayFighter 63⅓ AND ClayFighter: Sculptor's Cut.** One ROM alone cannot install the fusion.
 
 No ROMs, extracted original game assets, or original game recordings are included or downloaded. The package includes the project artwork and the user-supplied replacement title announcement. Keep imported game data private; do not attach it to issues or pull requests.
 
+## RecompLauncher
+
+[![RecompLauncher support](https://img.shields.io/badge/RecompLauncher-supported-blue)](https://recomplauncher.com)
+
+Choose **Easy Setup** and select both USA ROMs. RecompLauncher keeps the prepared game data, settings, cache and logs in its own `recompdata` folder. If you already play a portable copy, run Easy Setup once for the launcher. Your portable data stays in place.
+
+The launcher offers display, sound and P1 keyboard settings. Use **Fight Screen** to toggle meters and the character picture, and **Button Prompts** to choose automatic detection or a controller family. Change controller bindings in the game's **Options → Button Remap** menu.
+
 ## Download and play
+
+For standalone play, choose `clayfighter64-2.2.0-linux-x86_64.tar.gz` or `clayfighter64-2.2.0-windows-x86_64.zip`. If offered, [`clayfighter64-2.2.0-linux-x86_64.AppImage`](docs/INSTALL.md#linux) runs without extraction.
 
 1. Download the Linux or Windows package matching your release from [Releases](https://github.com/djultra64/ClayFighter64/releases/latest), then extract the entire archive into a writable folder.
 2. Run **Install Assets.sh** on Linux or **Install Assets.vbs** on Windows.
@@ -68,8 +80,10 @@ Actions map to physical button positions. Names and glyphs follow the last activ
 | Action | Xbox | PlayStation | Nintendo Switch | Keyboard |
 | --- | --- | --- | --- | --- |
 | Move / navigate | Left stick / D-pad | Left stick / D-pad | Left stick / D-pad | Arrow keys |
-| Primary / confirm | A (south) | Cross (south) | B (south) | Z |
-| Secondary / back | B (east) | Circle (east) | A (east) | X |
+| Confirm / primary | A (south) | Cross (south) | B (south) | Z |
+| Menu back | B (east) | Circle (east) | A (east) | X |
+| Combat secondary | X (west) | Square (west) | Y (west) | X |
+| Combat C-right | B (east) | Circle (east) | A (east) | L |
 | Start / pause | Menu / Start | Options | + | Enter |
 
 Other keyboard defaults: **Shift** for Z trigger, **Q/E** for L/R, and **I/K/J/L** for C up/down/left/right. **Options → Button Remap** changes combat actions; menu and pause navigation retain their defaults. The first controller used becomes P1; the next becomes P2. The controller that opens Button Remap edits its own player profile, saved independently; keyboard remains on P1.
@@ -77,6 +91,8 @@ Other keyboard defaults: **Shift** for Z trigger, **Q/E** for L/R, and **I/K/J/L
 Use **Auto/Xbox/PlayStation/Switch** in Button Remap, or `--family auto|xbox|playstation|switch`, when automatic detection is ambiguous. Saved remapping overrides combat defaults.
 
 ## Validation
+
+See the [2.2.0 release notes](docs/releases/2.2.0-notes.md) for the scope of this release.
 
 The [2.0 validation record](docs/releases/2.0-validation.md) describes the native
 checks, portable package installation, Training runs, restart scenarios and
@@ -86,11 +102,11 @@ are recorded separately.
 
 ## Build and contribute
 
-[Source and build prerequisites](docs/BUILD.md) describe ROM-derived code generation, the pinned SDK, the separate Windows build, and the source archive accompanying this release. ROMs and generated game data remain local. Please report issues with version, OS, GPU/driver, controller family, settings, and reproducible steps.
+[Source and build prerequisites](docs/BUILD.md) describe ROM-derived code generation, the pinned SDK, the separate Windows build, and `clayfighter64-2.2.0-source.tar.gz`. ROMs and generated game data remain local. Please report issues with version, OS, GPU/driver, controller family, settings, and reproducible steps.
 
 ## AI Disclosure
 
-I use **OpenAI Codex** to assist with research, reverse-engineering analysis, code implementation, debugging, tests, builds, packaging, and documentation. I direct that work, contribute code reviews and ideas for implementation, evaluate the game's behavior through hands-on testing, and decide which changes and releases to accept. Validation claims remain limited to the recorded builds and scenarios.
+I used Anthropic Claude and OpenAI models to assist with this release. I direct that work, contribute code reviews and ideas for implementation, evaluate the game's behavior through hands-on testing, and decide which changes and releases to accept. Validation claims remain limited to the recorded builds and scenarios.
 
 The original game and the upstream tools remain the work of their respective creators, credited in [CREDITS.md](CREDITS.md).
 

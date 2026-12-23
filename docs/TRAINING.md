@@ -1,4 +1,4 @@
-# Training Mode in v2.0
+# Training Mode
 
 Own work: **djultra64**. v2.0 validation is recorded in
 [the release validation record](releases/2.0-validation.md).
@@ -35,13 +35,14 @@ catalog; options cover preparation, original or extended 30-second window,
 and automatic or manual distance. Fighters without a supported Claytality
 cannot provide that practice preset.
 
-Training and stage preferences save under the active profile inside
-`local/settings/`. Keep the installation's `local/` folder when updating or
-moving it. Restart and pause shortcuts are optional and reject conflicting
-combat bindings.
+Training and stage preferences save in `recompdata/settings/` under
+RecompLauncher and `local/settings/` in a portable installation. The standalone
+AppImage uses `ClayFighter64-data/settings/` beside the image. Keep the active
+data folder when updating or moving the game. Restart and pause shortcuts
+are optional and reject conflicting combat bindings.
 
-Original game Options also save in `local/settings/native-options.cfg` (or the
-selected portable profile). This includes Music/FX Level, Spillits, difficulty,
+Original game Options save in `native-options.cfg` in the same settings folder
+or the selected portable profile. This includes Music/FX Level, Spillits, difficulty,
 time, native button layout, original display toggles and secret options. Changes
 save automatically; restored audio levels are applied to the native mixer and
 new music sequences. Reset Defaults keeps its original behavior and saves those
