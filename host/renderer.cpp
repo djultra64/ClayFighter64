@@ -1,7 +1,8 @@
 // RT64 wiring adapted from the Tetrisphere and Blast Corps prototypes.
-// ClayTality 64 integration: djultra64.
+// ClayFighter 64 integration: djultra64.
 #include "host.h"
 #include "graphics_config.h"
+#include "launcher.h"
 #include <filesystem>
 #include "portable_paths.h"
 #include "input_hud.h"
@@ -75,7 +76,7 @@ Context(uint8_t* rdram,ultramodern::renderer::WindowHandle window) {
         RT64::ApplicationConfiguration config{};
         config.appId = "clayfighter64";
         config.detectDataPath = false;
-        config.dataPath = clay::portable::settings_directory(std::filesystem::current_path(),"local/cache/rt64");
+        config.dataPath = clay::portable::cache_directory("rt64");
         config.useConfigurationFile = false;
         app_ = std::make_unique<RT64::Application>(core, config);
         app_->userConfig.graphicsAPI = RT64::UserConfiguration::GraphicsAPI::Vulkan;
@@ -92,8 +93,9 @@ Context(uint8_t* rdram,ultramodern::renderer::WindowHandle window) {
         auto result=app_->setup(0);
         setup_result=static_cast<ultramodern::renderer::SetupResult>(result);
         chosen_api=ultramodern::renderer::GraphicsApi::Vulkan;
-        if (result!=RT64::Application::SetupResult::Success) clay_fatal("rt64_setup",static_cast<uint32_t>(result));
+        if (result!=RT64::Application::SetupResult::Success) clay_fatal_code("rt64_setup",clay_exit_graphics,static_cast<uint32_t>(result));
         fprintf(stderr,"{\"event\":\"rt64_device_ready\",\"gpu\":\"%s\"}\n",app_->device->getDescription().name.c_str());
+        clay::launcher::log("gpu: "+app_->device->getDescription().name);
         fprintf(stderr,"{\"event\":\"graphics_requested\",\"output_width\":%u,\"output_height\":%u,\"render_height\":%u,\"scale\":%.4f,\"aspect\":%.6f,\"widescreen\":%s,\"presentation_rate\":%u}\n",options_.width,options_.height,options_.render_height,options_.resolution_scale(),options_.aspect(),options_.widescreen?"true":"false",options_.refresh);
         fflush(stderr);
     }
@@ -107,7 +109,7 @@ Context(uint8_t* rdram,ultramodern::renderer::WindowHandle window) {
         app_->state->rsp->reset();
         app_->interpreter->loadUCodeGBI(task->t.ucode & 0x3FFFFFF, task->t.ucode_data & 0x3FFFFFF, true);
         if (!app_->interpreter->hleGBI || app_->interpreter->hleGBI->ucode == RT64::GBIUCode::Unknown) clay_fatal("unsupported_graphics_ucode", task->t.ucode);
-        fprintf(stderr, "{\"event\":\"gfx_task\",\"count\":%llu,\"ucode\":%u}\n", (unsigned long long)clay_gfx.load(), (unsigned)app_->interpreter->hleGBI->ucode);
+        if (!clay::launcher::active()) fprintf(stderr, "{\"event\":\"gfx_task\",\"count\":%llu,\"ucode\":%u}\n", (unsigned long long)clay_gfx.load(), (unsigned)app_->interpreter->hleGBI->ucode);
         // RT64 AUTO otherwise stretches rectangles spanning the full framebuffer.
         // Preserve sprite/menu/HUD image proportions while 3D projections expand.
         app_->state->rdp->setRectAspect(options_.widescreen ? G_EX_ASPECT_ADJUST : G_EX_ASPECT_AUTO);

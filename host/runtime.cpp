@@ -1,5 +1,6 @@
-// ClayTality 64 native integration by djultra64.
+// ClayFighter 64 native integration by djultra64.
 #include "host.h"
+#include "launcher.h"
 #include "thread_lifecycle.h"
 #include "funcs.h"
 #include "bindings.h"
@@ -11,7 +12,14 @@ std::atomic<uint64_t> clay_vis{0},clay_gfx{0},clay_polls{0};
 std::atomic_bool exited{false};
 moodycamel::LightweightSemaphore graphics_shutdown_ready;
 uint32_t clay_ai_length(){return ultramodern::get_remaining_audio_bytes();}
-[[noreturn]] void clay_fatal(const char* name,uint32_t address){fprintf(stderr,"{\"event\":\"fatal\",\"symbol\":\"%s\",\"address\":\"0x%08X\"}\n",name,address);fflush(stderr);std::_Exit(71);}
+[[noreturn]] void clay_fatal_code(const char* name,int code,uint32_t address){
+ fprintf(stderr,"{\"event\":\"fatal\",\"symbol\":\"%s\",\"address\":\"0x%08X\"}\n",name,address);fflush(stderr);
+ if(!clay::launcher::active())code=71;
+ char location[16];snprintf(location,sizeof(location),"0x%08X",address);
+ clay::launcher::log(std::string("fatal: ")+name+" ("+location+"), exit code "+std::to_string(code));
+ std::_Exit(code);
+}
+[[noreturn]] void clay_fatal(const char* name,uint32_t address){clay_fatal_code(name,71,address);}
 namespace ultramodern {bool is_game_started(){return true;}}
 extern "C" recomp_func_t* get_function(int32_t address){switch(uint32_t(address)){
 #include "dispatch.inc"
@@ -32,7 +40,7 @@ void osCreatePiManager_recomp(uint8_t*,recomp_context*){/* DMA uses the host PI 
 void osPiStartDma_recomp(uint8_t* rdram,recomp_context* ctx){uint32_t device=uint32_t(ctx->r7)&0x0fffffff,dest=MEM_W(0x10,ctx->r29),size=MEM_W(0x14,ctx->r29);int32_t queue=MEM_W(0x18,ctx->r29);if(ctx->r6!=0||device>clay_rom.size()||size>clay_rom.size()-device||(dest&0x7fffff)+size>0x800000)clay_fatal("dma_bounds",device);for(uint32_t i=0;i<size;i++)rdram[((dest&0x7fffff)+i)^3]=clay_rom[device+i];ultramodern::enqueue_external_message_src(queue,0,false,ultramodern::EventMessageSource::Pi);ctx->r2=0;}
 void osPiRawReadIo_recomp(uint8_t* rdram,recomp_context* ctx){uint32_t offset=uint32_t(ctx->r4)&0x0fffffff;if(offset+4>clay_rom.size())clay_fatal("pio_bounds",offset);MEM_W(0,ctx->r5)=(uint32_t(clay_rom[offset])<<24)|(uint32_t(clay_rom[offset+1])<<16)|(uint32_t(clay_rom[offset+2])<<8)|clay_rom[offset+3];ctx->r2=0;}
 void osSpTaskLoad_recomp(uint8_t*,recomp_context*){/* HLE consumes the OSTask directly on StartGo. */}
-void osSpTaskStartGo_recomp(uint8_t* rdram,recomp_context* ctx){fprintf(stderr,"{\"event\":\"submit_task\",\"type\":%u,\"task\":\"%08X\"}\n",uint32_t(MEM_W(0,ctx->r4)),uint32_t(ctx->r4));ultramodern::submit_rsp_task(rdram,int32_t(ctx->r4));}
+void osSpTaskStartGo_recomp(uint8_t* rdram,recomp_context* ctx){if(!clay::launcher::active())fprintf(stderr,"{\"event\":\"submit_task\",\"type\":%u,\"task\":\"%08X\"}\n",uint32_t(MEM_W(0,ctx->r4)),uint32_t(ctx->r4));ultramodern::submit_rsp_task(rdram,int32_t(ctx->r4));}
 void osSpTaskYield_recomp(uint8_t*,recomp_context*){
  // HLE finishes each submitted list atomically. A yield request can race with
  // completion on hardware too; report not-yielded when that completion arrives.

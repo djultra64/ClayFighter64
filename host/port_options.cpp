@@ -94,8 +94,8 @@ void change(uint8_t* rdram,unsigned menu,unsigned row,int direction){
  auto o=graphics_options();
  switch(row){case 0:o.widescreen=!o.widescreen;break;case 1:o.render_height=cycle(o.render_height,resolutions,direction);break;
  case 2:o.filter=cycle(o.filter,std::array{TextureFilter::Original,TextureFilter::Nearest,TextureFilter::Linear},direction);break;
- case 3:o.refresh=cycle(o.refresh,rates,direction);break;case 4:o.fullscreen=!o.fullscreen;break;case 5:o.msaa=cycle(o.msaa,samples,direction);break;}
- o.height=o.render_height;o.width=o.render_height*(o.widescreen?16:4)/(o.widescreen?9:3);
+ case 3:o.refresh=cycle(o.refresh,rates,direction);break;case 4:o.fullscreen=!o.fullscreen;fullscreen_chosen();break;case 5:o.msaa=cycle(o.msaa,samples,direction);break;}
+ fit_output_to_render(o);
  set_graphics_options(o);std::string error;status=persist_graphics_options(error)?"Settings saved":"Save failed: "+error;
 }
 OptionsView view(uint8_t* rdram,unsigned menu){

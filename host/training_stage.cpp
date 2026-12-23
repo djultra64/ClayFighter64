@@ -4,9 +4,11 @@
 #include "test_input.h"
 #include "training_menu_ui.h"
 #include "native_prompts.h"
+#include "settings_file.h"
 #include <cstdio>
 #include <fstream>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #ifdef _WIN32
 #include <windows.h>
@@ -26,10 +28,9 @@ uint32_t game(uint8_t* rdram){const uint32_t p=word(rdram,game_slot);return vali
 bool active(uint8_t* rdram){return waiting&&main_menu::training_requested()&&valid(panel,0x14)&&uint32_t(word(rdram,stage_slot))==panel&&game(rdram);}
 bool stage_valid(int value){return value>=0&&value<26;}
 std::filesystem::path portable_file(const std::filesystem::path& requested){
- const auto root=std::filesystem::canonical(std::filesystem::current_path());
+ const auto root=std::filesystem::current_path();
  const auto result=std::filesystem::weakly_canonical(requested.is_absolute()?requested:root/requested);
- auto a=root.begin(),b=result.begin();
- for(;a!=root.end();++a,++b)if(b==result.end()||*a!=*b)
+ if(!portable::inside(result))
   throw std::runtime_error("Training stage preferences must remain inside the game folder");
  return result;
 }
@@ -37,9 +38,10 @@ void save(){
  if(storage.empty())return;
  std::filesystem::path temporary;
  try{
-  const auto path=portable_file(storage);temporary=portable_file(path.string()+".tmp");
+  const auto path=portable_file(storage);auto sibling=path;sibling+=".tmp";temporary=portable_file(sibling);
   std::filesystem::create_directories(path.parent_path());
-  {std::ofstream output(temporary);output<<"ClayFighter64TrainingStage 1\nstage "<<last_stage<<'\n';
+  {std::ofstream output(temporary);if(!portable::external())output<<"ClayFighter64TrainingStage 1\n";
+   output<<"stage"<<settings::separator()<<last_stage<<'\n';
    output.flush();if(!output)throw std::runtime_error("Cannot write Training stage preferences");}
 #ifdef _WIN32
   if(!MoveFileExW(temporary.c_str(),path.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH))
@@ -55,11 +57,9 @@ void initialize_stage_storage(const std::filesystem::path& path){
  storage.clear();last_stage=-1;waiting=confirmed=back=false;release=true;panel=0;
  try{
   storage=portable_file(path);std::ifstream input(storage);if(!input)return;
-  std::string magic;int version=0;
-  if(!(input>>magic>>version)||magic!="ClayFighter64TrainingStage"||version!=1)return;
-  std::string line;std::getline(input,line);
-  while(std::getline(input,line)){std::istringstream row(line);std::string key;int value;
-   if(row>>key>>value&&key=="stage"&&stage_valid(value))last_stage=value;}
+  std::vector<settings::Row> rows;if(!settings::read_rows(input,"ClayFighter64TrainingStage",1,rows))return;
+  // Text after the number has always been ignored here.
+  for(const auto& entry:rows){std::istringstream row(entry.value);int value;if(entry.key=="stage"&&row>>value&&stage_valid(value))last_stage=value;}
  }catch(const std::exception& error){storage.clear();std::fprintf(stderr,"Training stage preferences: %s\n",error.what());}
 }
 void stage_panel_started(uint8_t* rdram){

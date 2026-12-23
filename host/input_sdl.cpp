@@ -1,4 +1,4 @@
-// ClayTality 64 SDL input adapter by djultra64.
+// ClayFighter 64 SDL input adapter by djultra64.
 #include "input.h"
 #include <SDL.h>
 #include <cmath>
@@ -19,9 +19,11 @@ bool editing=false;
 std::optional<Family> requested_family;
 Family configured_family=Family::Auto;
 bool reset_requested=false;
-std::string capture_status,controls_storage;
+std::string capture_status;
+std::filesystem::path controls_storage;
+Family unknown_pad_family=Family::Auto;
 std::array<std::string,action_count> binding_labels;
-void persist(const Mapper& mapper,unsigned player){if(controls_storage.empty())return;std::string error;auto path=std::filesystem::path(controls_storage);if(player==1)path=path.parent_path()/"controls-p2.cfg";if(!mapper.save(path.string(),error)){capture_status="COULD NOT SAVE BINDING";fprintf(stderr,"Controls preferences: %s\n",error.c_str());}}
+void persist(const Mapper& mapper,unsigned player){if(controls_storage.empty())return;std::string error;auto path=controls_storage;if(player==1)path=path.parent_path()/"controls-p2.cfg";if(!mapper.save(path,error)){capture_status="COULD NOT SAVE BINDING";fprintf(stderr,"Controls preferences: %s\n",error.c_str());}}
 std::optional<Physical> physical(SDL_GameControllerButton b){
  switch(b){case SDL_CONTROLLER_BUTTON_LEFTSTICK:return Physical::LeftStick;case SDL_CONTROLLER_BUTTON_RIGHTSTICK:return Physical::RightStick;case SDL_CONTROLLER_BUTTON_A:return Physical::South;case SDL_CONTROLLER_BUTTON_B:return Physical::East;case SDL_CONTROLLER_BUTTON_X:return Physical::West;case SDL_CONTROLLER_BUTTON_Y:return Physical::North;case SDL_CONTROLLER_BUTTON_START:return Physical::Start;case SDL_CONTROLLER_BUTTON_BACK:return Physical::Back;case SDL_CONTROLLER_BUTTON_LEFTSHOULDER:return Physical::LeftShoulder;case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER:return Physical::RightShoulder;case SDL_CONTROLLER_BUTTON_DPAD_UP:return Physical::DUp;case SDL_CONTROLLER_BUTTON_DPAD_DOWN:return Physical::DDown;case SDL_CONTROLLER_BUTTON_DPAD_LEFT:return Physical::DLeft;case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:return Physical::DRight;default:return {};}
 }
@@ -36,15 +38,23 @@ std::string binding_capture_status(){std::lock_guard lock(settings_mutex);return
 void reset_combat_bindings(){std::lock_guard lock(settings_mutex);reset_requested=true;capture_action.reset();capture_status="DEFAULTS RESTORED";}
 void set_controller_family(Family family){if(family==Family::Keyboard)return;std::lock_guard lock(settings_mutex);requested_family=family;}
 Family controller_family(){std::lock_guard lock(settings_mutex);return requested_family.value_or(configured_family);}
-void set_controls_storage(const std::string& path){std::lock_guard lock(settings_mutex);controls_storage=path;}
+void set_controls_storage(const std::filesystem::path& path){std::lock_guard lock(settings_mutex);controls_storage=path;}
 void configure_sdl() {
     // SDL button A/B/X/Y become SOUTH/EAST/WEST/NORTH positions, including Switch.
     SDL_SetHint(SDL_HINT_GAMECONTROLLER_USE_BUTTON_LABELS,"0");
 }
+static std::string sdl_key_name(const std::string& name) {
+    // Other programs write these two with a space; SDL does not.
+    const auto key=SDL_GetScancodeFromName(name=="Page Up"?"PageUp":name=="Page Down"?"PageDown":name.c_str());
+    return key==SDL_SCANCODE_UNKNOWN?std::string():std::string(SDL_GetScancodeName(key));
+}
+void use_sdl_key_names() {key_name_filter=sdl_key_name;}
+void set_unknown_pad_family(Family family) {unknown_pad_family=family;}
 static Family detect(SDL_GameController* pad) {
     auto t=SDL_GameControllerGetType(pad);
     if(t==SDL_CONTROLLER_TYPE_PS3||t==SDL_CONTROLLER_TYPE_PS4||t==SDL_CONTROLLER_TYPE_PS5)return Family::PlayStation;
     if(t==SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_PRO||t==SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_LEFT||t==SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT||t==SDL_CONTROLLER_TYPE_NINTENDO_SWITCH_JOYCON_PAIR)return Family::Switch;
+    if(t==SDL_CONTROLLER_TYPE_UNKNOWN&&unknown_pad_family!=Family::Auto)return unknown_pad_family;
     return Family::Xbox; // Ambiguous devices can be overridden in Mapper/config.
 }
 static float axis(Sint16 v) {if(std::abs(int(v))<=6000)return 0;return v<0?float(v)/32768.f:float(v)/32767.f;}
@@ -61,6 +71,11 @@ void SdlInput::find_controller() {
         if(!opened)if(auto* pad=SDL_GameControllerOpen(i))pads_.push_back(pad);
     }
     if(!pad_&&!pads_.empty()){pad_=pads_.front();instance_=SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad_));}
+}
+void SdlInput::start_with_pad_prompts() {
+    find_controller();if(!pad_)return;
+    pad_prompts_=true;Snapshot pad;pad.detected=detect(pad_);pad.controller_activity=true;
+    mapper_.update(pad);menu_mapper_.update(pad);
 }
 void SdlInput::set_preferred_instances(int32_t first,int32_t second){
  if(first>=0&&first==second)throw std::invalid_argument("Player controller IDs must differ");
@@ -161,6 +176,8 @@ std::array<State,2> SdlInput::poll_players(bool combat) {
     // connected second pad before it is claimed by its first input, or the
     // original game never polls that port in its menus.
     connected_={true,controller(assigned_[1])!=nullptr || (preferred_[1]<0 && pads_.size()>=2)};
+    // Until player 1 claims a pad, keep the family its first prompts were shown for.
+    if(pad_prompts_&&pad_&&assigned_[0]<0)s.detected=detect(pad_);
     std::array<Snapshot,2> snapshots{};snapshots[0]=s;
     for(unsigned player=0;player<2;player++)if(auto* pad=controller(assigned_[player])){
         auto& snapshot=snapshots[player];snapshot.detected=detect(pad);

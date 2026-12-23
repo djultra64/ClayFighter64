@@ -1,6 +1,7 @@
 // Persist only the verified original Options halfwords, never a RAM snapshot.
 // Own work: djultra64.
 #include "native_preferences.h"
+#include "settings_file.h"
 #include <fstream>
 #include <sstream>
 #include <cstdio>
@@ -32,11 +33,9 @@ uint32_t pointer(uint8_t*rdram){
 bool valid(const Options&o){for(unsigned i=0;i<28;i++)if(o.values[i]>maxima[i])return false;return true;}
 std::filesystem::path portable_file(const std::filesystem::path& path){
  if(path.filename().empty())throw std::invalid_argument("Missing native preferences filename");
- // Existing symlinks as well as ../ paths must remain within the installation.
+ // Existing symlinks as well as ../ paths must remain within the installation or data root.
  const auto destination=std::filesystem::weakly_canonical(path.is_absolute()?path:std::filesystem::current_path()/path);
- const auto root=std::filesystem::canonical(std::filesystem::current_path());
- auto a=root.begin(),b=destination.begin();
- for(;a!=root.end();++a,++b)if(b==destination.end()||*a!=*b)throw std::invalid_argument("Native Options must remain inside the game folder");
+ if(!portable::inside(destination))throw std::invalid_argument("Native Options must remain inside the game folder");
  return destination;
 }
 void apply_audio(uint8_t*rdram,recomp_context*c,const Options&o){
@@ -52,30 +51,35 @@ bool load_options(const std::filesystem::path&path,Options&o,std::string&error){
  error.clear();o=defaults();
  try{
   std::ifstream input(path);if(!input){if(std::filesystem::exists(path))error="Cannot read native Options";return false;}
-  std::string magic;int version=0;if(!(input>>magic>>version)||magic!="ClayFighter64NativeOptions"||version!=1)throw std::runtime_error("Unsupported native Options version");
-  std::string line;std::getline(input,line);Options candidate=defaults();std::array<bool,28> seen{};
-  while(std::getline(input,line)){
-   if(line.empty())continue;
-   std::istringstream row(line);std::string key,extra;long value;
-   if(!(row>>key>>value)||(row>>extra))throw std::runtime_error("Malformed native Options row");
-   unsigned i=0;while(i<28&&key!=keys[i])++i;
-   if(i==28||seen[i]||value<0||value>maxima[i])throw std::runtime_error("Invalid native Options value: "+key);
+  std::vector<settings::Row> rows;if(!settings::read_rows(input,"ClayFighter64NativeOptions",1,rows))throw std::runtime_error("Unsupported native Options version");
+  // An external editor may store a few keys only: the rest keep their defaults.
+  const bool external=portable::external();
+  Options candidate=defaults();std::array<bool,28> seen{};std::string ignored;
+  for(const auto& row:rows){
+   long value=0;const bool numeric=settings::number(row.value,value);
+   if(!numeric&&!external)throw std::runtime_error("Malformed native Options row");
+   unsigned i=0;while(i<28&&row.key!=keys[i])++i;
+   if(!numeric||i==28||(seen[i]&&!external)||value<0||value>maxima[i]){
+    if(!external)throw std::runtime_error("Invalid native Options value: "+row.key);
+    settings::note_ignored(ignored,row.key);continue;
+   }
    candidate.values[i]=uint16_t(value);seen[i]=true;
   }
   if(!input.eof())throw std::runtime_error("Cannot read native Options");
-  for(bool present:seen)if(!present)throw std::runtime_error("Incomplete native Options");
-  o=candidate;return true;
+  if(!external)for(bool present:seen)if(!present)throw std::runtime_error("Incomplete native Options");
+  o=candidate;error=ignored;return true;
  }catch(const std::exception&e){error=e.what();return false;}
 }
 bool save_options(const std::filesystem::path&path,const Options&o,std::string&error){
  error.clear();std::filesystem::path temp;
  try{
   if(!valid(o))throw std::invalid_argument("Invalid native Options");
-  const auto destination=portable_file(path);temp=destination.string()+".tmp";
+  const auto destination=portable_file(path);temp=destination;temp+=".tmp";
   // Validate the temporary path too: a pre-existing symlink must not escape.
   portable_file(temp);std::filesystem::create_directories(destination.parent_path());
   {std::ofstream output(temp);if(!output)throw std::runtime_error("Cannot write native Options");
-   output<<"ClayFighter64NativeOptions 1\n";for(unsigned i=0;i<28;i++)output<<keys[i]<<' '<<o.values[i]<<'\n';
+   if(!portable::external())output<<"ClayFighter64NativeOptions 1\n";
+   for(unsigned i=0;i<28;i++)output<<keys[i]<<settings::separator()<<o.values[i]<<'\n';
    output.flush();if(!output)throw std::runtime_error("Cannot write native Options");}
 #ifdef _WIN32
   if(!MoveFileExW(temp.c_str(),destination.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH))throw std::runtime_error("Cannot replace native Options");
@@ -87,7 +91,7 @@ bool save_options(const std::filesystem::path&path,const Options&o,std::string&e
 }
 void initialize_storage(const std::filesystem::path&path){
  storage.clear();initialized=sequence_ready=have_loaded=false;
- try{storage=portable_file(path);std::string error;have_loaded=load_options(storage,loaded,error);if(!error.empty())std::fprintf(stderr,"Native Options: %s; using original defaults\n",error.c_str());}
+ try{storage=portable_file(path);std::string error;have_loaded=load_options(storage,loaded,error);if(!error.empty())std::fprintf(stderr,"Native Options: %s%s\n",error.c_str(),have_loaded?"":"; using original defaults");}
  catch(const std::exception&e){std::fprintf(stderr,"Native Options: %s\n",e.what());}
 }
 void after_initialize(uint8_t*rdram,recomp_context*c){

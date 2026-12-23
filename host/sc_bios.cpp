@@ -1,6 +1,7 @@
 // Native biography data extension; djultra64. Original game text is a private asset.
 #include "sc_bios.h"
 #include "sc_roster.h"
+#include "settings_file.h"
 #include <array>
 #include <vector>
 #include <fstream>
@@ -15,11 +16,11 @@ constexpr uint32_t ids[]{6,11,12,16},table=0x800DDBDC,scratch=0x80830000;
 bool loaded=false;
 uint32_t le(const std::vector<uint8_t>& b,size_t p){return uint32_t(b[p])|(uint32_t(b[p+1])<<8)|(uint32_t(b[p+2])<<16)|(uint32_t(b[p+3])<<24);}
 }
-bool load(const std::string& path,std::string& error){
+bool load(const std::filesystem::path& path,std::string& error){
  loaded=false;entries={};error.clear();std::ifstream f(path,std::ios::binary);
- if(!f){error="Cannot open native biographies: "+path;return false;}
+ if(!f){error="Cannot open native biographies: "+settings::display(path);return false;}
  std::vector<uint8_t>b((std::istreambuf_iterator<char>(f)),{});
- auto invalid=[&](){error="Invalid bounded native biography asset: "+path;return false;};
+ auto invalid=[&](){error="Invalid bounded native biography asset: "+settings::display(path);return false;};
  if(b.size()<4||b.size()>0x4000||std::string(b.begin(),b.begin()+4)!="CFB1")return invalid();
  size_t pos=4,total=0;std::array<Entry,4> candidate;
  for(size_t i=0;i<4;i++){

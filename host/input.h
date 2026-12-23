@@ -1,7 +1,8 @@
-// ClayTality 64 action input layer by djultra64.
+// ClayFighter 64 action input layer by djultra64.
 #pragma once
 #include <array>
 #include <cstdint>
+#include <filesystem>
 #include <string>
 #include <vector>
 #include <unordered_map>
@@ -40,14 +41,24 @@ public:
     const Binding& binding(Action action) const;
     State update(const Snapshot& snapshot);
     Prompt prompt(Action action) const;
-    bool load(const std::string& path, std::string& error);
-    bool save(const std::string& path, std::string& error) const;
+    // Accepts "bind" records and "button.ACTION=" / "key.ACTION=" rows. Under an
+    // external data root bad rows are skipped and listed in error, never fatal.
+    bool load(const std::filesystem::path& path, std::string& error);
+    // Replaces the file only after a complete write; a failure keeps the old one.
+    bool save(const std::filesystem::path& path, std::string& error) const;
 };
 Family parse_family(const std::string& name);
 const char* family_name(Family family);
 const char* action_name(Action action);
 // Call on the SDL event/polling thread. Initialize before SDL_Init.
 void configure_sdl();
+// Optional key-name check for profiles under an external data root. It returns the
+// canonical name, or an empty string for a key the game cannot read.
+inline std::string (*key_name_filter)(const std::string&) = nullptr;
+void use_sdl_key_names();
+// Prompt family for attached pads whose type SDL does not know; Auto keeps Xbox.
+// Set before polling starts. A manual family or an SDL detection always wins.
+void set_unknown_pad_family(Family family);
 class SdlInput {
     Mapper mapper_;
     Mapper second_mapper_;
@@ -56,7 +67,7 @@ class SdlInput {
     std::vector<_SDL_GameController*> pads_;
     int32_t instance_ = -1;
     bool keyboard_activity_ = false, pad_activity_ = false;
-    bool wait_release_ = false,training_mode_=false,previous_combat_=false;
+    bool wait_release_ = false,training_mode_=false,previous_combat_=false,pad_prompts_=false;
     struct Activity {float x=0,y=0;std::array<bool,2> trigger_down{};};
     std::unordered_map<int32_t,Activity> activity_;
     std::array<int32_t,2> preferred_{{-1,-1}}, assigned_{{-1,-1}};
@@ -67,6 +78,8 @@ public:
     Mapper& mapper(unsigned player=0) { return player==0?mapper_:second_mapper_; }
     const Mapper& active_mapper(bool combat) const;
     void event(const SDL_Event& event);
+    // Begin with the prompts of an attached pad instead of the keyboard, if any.
+    void start_with_pad_prompts();
     void set_training_mode(bool active){training_mode_=active;}
     void set_preferred_instances(int32_t player_one,int32_t player_two=-1);
     std::array<State,2> poll_players(bool combat=false);
@@ -84,7 +97,7 @@ std::string binding_capture_status();
 void reset_combat_bindings();
 void set_controller_family(Family family);
 Family controller_family();
-void set_controls_storage(const std::string& path);
+void set_controls_storage(const std::filesystem::path& path);
 // Integrate these callbacks with the existing renderer's HUD pass. Coordinates
 // are virtual 960x720 pixels. They must draw into the same game swapchain.
 struct Hud {

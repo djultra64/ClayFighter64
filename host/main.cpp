@@ -14,6 +14,8 @@
 #include "input_mode.h"
 #include "test_input.h"
 #include "portable_paths.h"
+#include "launcher.h"
+#include "version.h"
 #include "training_guest.h"
 #include "training_options.h"
 #include "training_stage.h"
@@ -49,7 +51,9 @@ static void update_input(SDL_Window* window,clay::input::SdlInput& input){
  reset_down=states[0].training_reset;pause_down=states[0].training_pause;
  const auto& mapper=input.active_mapper(combat);
  clay::input::publish_hud(mapper);
- std::string title="ClayFighter 64 v2.1 — ";title+=clay::input::family_name(mapper.family());
+ static clay::input::Family logged_family=clay::input::Family::Auto;
+ if(mapper.family()!=logged_family){logged_family=mapper.family();clay::launcher::log(std::string("prompts: ")+clay::input::family_name(logged_family));}
+ std::string title="ClayFighter 64 v" CLAY_VERSION " — ";title+=clay::input::family_name(mapper.family());
  if(sc_demo_character>=0){title+=" — Prueba SC ";title+=std::to_string(sc_demo_character);}
  for(auto action:{clay::input::Action::Primary,clay::input::Action::Secondary,clay::input::Action::Start}){
   auto prompt=mapper.prompt(action);title+=" — ";title+=prompt.glyph;title+=" ";title+=prompt.action_name;
@@ -87,48 +91,76 @@ static void queue_audio(int16_t* samples,size_t count){std::vector<int16_t> pcm(
 static size_t remaining_audio(){std::lock_guard lock(audio_mutex);return audio_device?SDL_GetQueuedAudioSize(audio_device)/4:0;}
 static RspUcodeFunc* select_ucode(const OSTask* task){if(task->t.type!=M_AUDTASK)clay_fatal("unsupported_rsp_task",task->t.type);return clayfighter_audio_rsp;}
 static void rsp_init(){recomp::rsp::constants_init();recomp::rsp::set_callbacks({select_ucode});}
-static bool run_rsp(uint8_t* rdram,const OSTask* task){fprintf(stderr,"{\"event\":\"audio_task\",\"ucode\":\"%08X\"}\n",task->t.ucode);return recomp::rsp::run_task(rdram,task);}
+static bool run_rsp(uint8_t* rdram,const OSTask* task){if(!clay::launcher::active())fprintf(stderr,"{\"event\":\"audio_task\",\"ucode\":\"%08X\"}\n",task->t.ucode);return recomp::rsp::run_task(rdram,task);}
 static void count_vi(){++clay_vis;}
 static void error(const char* text){clay_fatal(text);}
+// Problems in settings files never stop the game under an external data root.
+static void report_settings(const char* name,const std::string& text){
+ if(text.empty())return;
+ fprintf(stderr,"%s: %s\n",name,text.c_str());clay::launcher::log(std::string(name)+": "+text);
+}
+static void log_start(const clay::GraphicsOptions& o){
+ clay::launcher::log("display: "+std::to_string(o.render_height)+"p, widescreen "+(o.widescreen?"on":"off")+", refresh "+std::to_string(o.refresh)+", filter "+std::to_string(unsigned(o.filter))+", msaa "+std::to_string(o.msaa)+", full screen "+(o.fullscreen?"on":"off")+(clay::fullscreen_was_saved()?" (saved)":" (not saved)"));
+ for(int i=0;i<SDL_NumJoysticks();i++){const char* name=SDL_JoystickNameForIndex(i);clay::launcher::log(std::string("controller: ")+(name?name:"unnamed")+(SDL_IsGameController(i)?"":" (not supported)"));}
+}
 int main(int argc,char** argv){
- std::string rom="probe-output/base.z64",controls="config/controls.cfg",sc_assets,test_input;double seconds=0;bool family_override=false,controls_override=false,hidden=false;
- std::string pref_dir;
+ clay::launcher::detach_console();
+ std::filesystem::path rom,controls="config/controls.cfg",sc_assets;std::string test_input;double seconds=0;bool family_override=false,controls_override=false,hidden=false,rom_given=false,assets_given=false;
+ std::filesystem::path pref_dir;
  try{
   char* executable_path=SDL_GetBasePath();
   if(!executable_path)throw std::runtime_error("Cannot locate portable game folder");
-  const std::filesystem::path executable_directory(executable_path);SDL_free(executable_path);
+  // SDL returns UTF-8 on every platform.
+  const std::filesystem::path executable_directory(reinterpret_cast<const char8_t*>(executable_path));SDL_free(executable_path);
   const auto root=clay::portable::installation_root(executable_directory);
+  const auto layout=clay::portable::resolve_layout(root);clay::portable::activate(layout);
+  if(layout.external)clay::launcher::open_log(layout.logs);
   std::filesystem::path requested;
   for(int i=1;i+1<argc;i++)if(std::string(argv[i])=="--data-dir"||std::string(argv[i])=="--user-data"){requested=argv[++i];break;}
-  pref_dir=clay::portable::settings_directory(root,requested).string()+"/";
+  // The external root also selects the file format, so its folder always wins.
+  pref_dir=layout.external?layout.settings:clay::portable::settings_directory(root,requested);
+  if(layout.external&&!requested.empty())report_settings("--data-dir","ignored while an external data folder is active");
   std::filesystem::current_path(root);
 #ifndef _WIN32
-  const auto cache=clay::portable::settings_directory(root,"local/cache");
+  const auto cache=clay::portable::cache_directory();
   setenv("XDG_CACHE_HOME",cache.string().c_str(),1);
-  const auto mesa=clay::portable::settings_directory(root,"local/cache/mesa");
+  const auto mesa=clay::portable::cache_directory("mesa");
   setenv("MESA_SHADER_CACHE_DIR",mesa.string().c_str(),1);
-  const auto nvidia=clay::portable::settings_directory(root,"local/cache/nvidia");
+  const auto nvidia=clay::portable::cache_directory("nvidia");
   setenv("__GL_SHADER_DISK_CACHE_PATH",nvidia.string().c_str(),1);
 #endif
  }catch(const std::exception& e){clay_fatal(e.what());}
- std::string display_error;clay::set_graphics_storage(pref_dir+"display.cfg");
- clay::native_preferences::initialize_storage(pref_dir+"native-options.cfg");
- clay::training::initialize_storage(pref_dir+"training.cfg");
- clay::training::initialize_stage_storage(pref_dir+"training-stage.cfg");
- if(!clay::load_graphics_options(pref_dir+"display.cfg",display_error))fprintf(stderr,"Display preferences: %s\n",display_error.c_str());
+ std::string display_error;clay::set_graphics_storage(pref_dir/"display.cfg");
+ clay::native_preferences::initialize_storage(pref_dir/"native-options.cfg");
+ clay::training::initialize_storage(pref_dir/"training.cfg");
+ clay::training::initialize_stage_storage(pref_dir/"training-stage.cfg");
+ clay::load_graphics_options(pref_dir/"display.cfg",display_error);report_settings("Display preferences",display_error);
  try{
-  for(int i=1;i<argc;i++){std::string arg=argv[i];if(arg=="--rom"&&i+1<argc)rom=argv[++i];else if(arg=="--seconds"&&i+1<argc)seconds=std::stod(argv[++i]);else if(arg=="--controls"&&i+1<argc){controls=argv[++i];controls_override=true;}else if((arg=="--data-dir"||arg=="--user-data")&&i+1<argc)++i;else if(arg=="--hidden")hidden=true;else if(arg=="--test-input"&&i+1<argc)test_input=argv[++i];else if(arg=="--sc-assets"&&i+1<argc)sc_assets=argv[++i];else if(arg=="--sc-demo-character"&&i+1<argc){std::string value=argv[++i];size_t used=0;sc_demo_character=std::stoi(value,&used);if(used!=value.size())clay_fatal("invalid_sc_demo_character");}else if(arg=="--graphics-profile"&&i+1<argc)clay::set_graphics_options(clay::graphics_profile(argv[++i]));else if(arg=="--family"&&i+1<argc){manual_family=argv[++i];family_override=true;}else if(arg=="--help"){puts("ClayFighter 64 v2.1 by djultra64\n--rom PATH --seconds N --controls PATH --family auto|xbox|playstation|switch\n--graphics-profile default|original|1080p120|4k120 --hidden --data-dir RELATIVE_PATH\n--sc-assets PATH; test only: --sc-demo-character 6|11|12|16\nKeyboard defaults: arrows move; Z primary, X secondary, Enter Start, Shift Z trigger, Q/E L/R, I/J/K/L C buttons.\nPortable settings: local/settings; --data-dir must stay inside the game folder.\nBindings and fallback controller family: config/controls.cfg");return 0;}else clay_fatal("unknown_or_incomplete_argument");}
+  for(int i=1;i<argc;i++){std::string arg=argv[i];if(arg=="--rom"&&i+1<argc){rom=argv[++i];rom_given=true;}else if(arg=="--seconds"&&i+1<argc)seconds=std::stod(argv[++i]);else if(arg=="--controls"&&i+1<argc){controls=argv[++i];controls_override=true;}else if((arg=="--data-dir"||arg=="--user-data")&&i+1<argc)++i;else if(arg=="--hidden")hidden=true;else if(arg=="--test-input"&&i+1<argc)test_input=argv[++i];else if(arg=="--sc-assets"&&i+1<argc){sc_assets=argv[++i];assets_given=true;}else if(arg=="--sc-demo-character"&&i+1<argc){std::string value=argv[++i];size_t used=0;sc_demo_character=std::stoi(value,&used);if(used!=value.size())clay_fatal("invalid_sc_demo_character");}else if(arg=="--graphics-profile"&&i+1<argc){
+   auto profile=clay::graphics_profile(argv[++i]);
+   // Profiles do not choose a window mode, so they must not replace a saved one.
+   if((clay::launcher::active()||clay::portable::external())&&clay::fullscreen_was_saved())profile.fullscreen=clay::graphics_options().fullscreen;
+   clay::set_graphics_options(profile);
+  }else if(arg=="--family"&&i+1<argc){manual_family=argv[++i];family_override=true;}else if(arg=="--help"){puts("ClayFighter 64 v" CLAY_VERSION " by djultra64\n--rom PATH --seconds N --controls PATH --family auto|xbox|playstation|switch\n--graphics-profile default|original|1080p120|4k120 --hidden --data-dir RELATIVE_PATH\n--sc-assets PATH; test only: --sc-demo-character 6|11|12|16\nKeyboard defaults: arrows move; Z primary, X secondary, Enter Start, Shift Z trigger, Q/E L/R, I/J/K/L C buttons.\nPortable settings: local/settings; --data-dir must stay inside the game folder.\nBindings and fallback controller family: config/controls.cfg");return 0;}else clay_fatal("unknown_or_incomplete_argument");}
+  // A saved choice always wins over the launcher's Big Picture default.
+  if(clay::launcher::big_picture()&&!clay::fullscreen_was_saved())clay::set_session_fullscreen();
  }catch(const std::exception& e){clay_fatal(e.what());}
- std::ifstream file(rom,std::ios::binary);if(!file)clay_fatal("rom_open");clay_rom.assign(std::istreambuf_iterator<char>(file),{});if(clay_rom.size()!=0xc00000||clay_sc::sha256(clay_rom)!="357f26c6cd72559c5c05e8c2df46369624630dbcb1c02b3b6f3338f6ac79af07")clay_fatal("unsupported_original_rom");
+ // An explicit --rom or --sc-assets, even an empty one, replaces the imported roster.
+ const bool imported_roster=!rom_given&&!assets_given&&clay::portable::external();
+ if(!rom_given)rom=clay::portable::current().base_rom;
+ if(imported_roster)sc_assets=clay::portable::current().roster_image;
+ std::ifstream file(rom,std::ios::binary);if(!file)clay_fatal_code("rom_open",rom.empty()?71:clay_exit_game_data);clay_rom.assign(std::istreambuf_iterator<char>(file),{});if(clay_rom.size()!=0xc00000||clay_sc::sha256(clay_rom)!="357f26c6cd72559c5c05e8c2df46369624630dbcb1c02b3b6f3338f6ac79af07")clay_fatal_code("unsupported_original_rom",clay_exit_game_data);
  if(sc_assets.empty()&&sc_demo_character!=-1)clay_fatal("sc_demo_requires_assets");
  if(!sc_assets.empty()){
-  std::ifstream donor(sc_assets,std::ios::binary);if(!donor)clay_fatal("sc_assets_open");
+  std::ifstream donor(sc_assets,std::ios::binary);if(!donor)clay_fatal_code("sc_assets_open",clay_exit_game_data);
   std::vector<uint8_t> image(std::istreambuf_iterator<char>(donor),{});
-  try{if(image.size()==15439696)clay_roster::configure_image(image,sc_demo_character);else clay_sc::configure_asset_image(image,sc_demo_character);}catch(const std::exception& e){clay_fatal(e.what());}
+  // The imported file must be the complete roster image. Only an explicit --sc-assets
+  // may name the smaller experimental image. A bad demo character is not bad data.
+  try{if(imported_roster||image.size()==15439696)clay_roster::configure_image(image,sc_demo_character);else clay_sc::configure_asset_image(image,sc_demo_character);}catch(const std::invalid_argument& e){clay_fatal(e.what());}catch(const std::exception& e){clay_fatal_code(e.what(),clay_exit_game_data);}
   clay_rom=std::move(image);
   fprintf(stderr,"{\"event\":\"experimental_sc_assets_enabled\",\"demo_character\":%d,\"base_cpu\":\"original_63\"}\n",sc_demo_character);
  }
- std::string bio_error; if(!clay::bios::load("local/sc_bios/bios.bin",bio_error))fprintf(stderr,"Biographies: %s\n",bio_error.c_str());
+ std::string bio_error; if(!clay::bios::load(clay::portable::current().biographies,bio_error))report_settings("Biographies",bio_error);
  std::string title_audio_error; if(!clay::audio::load_title_audio("local/audio/title64.s16le",title_audio_error))fprintf(stderr,"Title announcement: %s; using original audio\n",title_audio_error.c_str());
  std::vector<uint8_t> ram(0x900000);auto* rdram=ram.data();for(uint32_t i=0x1000;i<0xf9980;i++)rdram[((i-0x1000)+0x400)^3]=clay_rom[i];
  MEM_W(0,S32(0x80000300))=1;MEM_W(0,S32(0x80000304))=1;MEM_W(0,S32(0x80000308))=S32(0xb0000000);MEM_W(0,S32(0x80000318))=0x800000;
@@ -137,14 +169,17 @@ int main(int argc,char** argv){
  clay::input::configure_sdl();if(!test_input.empty())SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS,"1");if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_GAMECONTROLLER|SDL_INIT_AUDIO))clay_fatal(SDL_GetError());
  std::unique_ptr<clay::testing::InputScript> scripted_input;
  if(!test_input.empty())try{scripted_input=std::make_unique<clay::testing::InputScript>(test_input);}catch(const std::exception& e){clay_fatal(e.what());}
+ if(clay::portable::external())clay::input::use_sdl_key_names();
+ clay::input::set_unknown_pad_family(clay::launcher::pad_family());
  clay::input::SdlInput input;if(scripted_input&&!std::getenv("CLAY_TEST_UNASSIGNED_PADS"))input.set_preferred_instances(scripted_input->instance_id(),scripted_input->instance_id(1));std::string controls_error;
  if(!input.mapper().load(controls,controls_error))clay_fatal(controls_error.c_str());
- const auto stored_controls=pref_dir+"controls.cfg";
- if(!controls_override&&std::ifstream(stored_controls))if(!input.mapper().load(stored_controls,controls_error))clay_fatal(controls_error.c_str());
+ report_settings("Controls",controls_error);
+ const auto stored_controls=pref_dir/"controls.cfg";
+ if(!controls_override&&std::ifstream(stored_controls))if(!input.mapper().load(stored_controls,controls_error))clay_fatal(controls_error.c_str());else report_settings("Player 1 controls",controls_error);
  // Preserve the existing profile for P1 and use it as the P2 starting point.
  input.mapper(1)=input.mapper(0);
- const auto second_controls=pref_dir+"controls-p2.cfg";
- if(!controls_override&&std::ifstream(second_controls))if(!input.mapper(1).load(second_controls,controls_error))clay_fatal(controls_error.c_str());
+ const auto second_controls=pref_dir/"controls-p2.cfg";
+ if(!controls_override&&std::ifstream(second_controls))if(!input.mapper(1).load(second_controls,controls_error))clay_fatal(controls_error.c_str());else report_settings("Player 2 controls",controls_error);
  // --controls imports a profile; subsequent edits always save portably.
  clay::input::set_controls_storage(stored_controls);
  for(size_t a=0;a<clay::input::action_count;a++)if(SDL_GetScancodeFromName(input.mapper().binding(clay::input::Action(a)).key.c_str())==SDL_SCANCODE_UNKNOWN)clay_fatal("unknown_controls_key");
@@ -157,7 +192,7 @@ int main(int argc,char** argv){
   window_width=std::max(320,int(window_width*fit));window_height=std::max(240,int(window_height*fit));
  }
  // Fit the desktop window while retaining the selected internal render height.
- auto* window=SDL_CreateWindow("ClayFighter 64 v2.1",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,window_width,window_height,SDL_WINDOW_VULKAN|SDL_WINDOW_RESIZABLE|(hidden?SDL_WINDOW_HIDDEN:0));if(!window)clay_fatal(SDL_GetError());
+ auto* window=SDL_CreateWindow("ClayFighter 64 v" CLAY_VERSION,SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,window_width,window_height,SDL_WINDOW_VULKAN|SDL_WINDOW_RESIZABLE|(hidden?SDL_WINDOW_HIDDEN:0));if(!window)clay_fatal(SDL_GetError());
  fprintf(stderr,"{\"event\":\"window_ready\",\"width\":%d,\"height\":%d,\"render_height_requested\":%u}\n",window_width,window_height,graphics_options.render_height);
  ultramodern::renderer::GraphicsConfig graphics{};graphics.api_option=ultramodern::renderer::GraphicsApi::Vulkan;ultramodern::renderer::set_graphics_config(graphics);
  ultramodern::set_callbacks({rsp_init,run_rsp},{clay_create_context},{queue_audio,remaining_audio,set_frequency}, {[]{},get_input,[](int,bool){},connected_device}, {},{count_vi,nullptr},{error},{});
@@ -170,6 +205,8 @@ int main(int argc,char** argv){
  auto native_window=window;
 #endif
  if(!hidden&&graphics_options.fullscreen)SDL_SetWindowFullscreen(window,SDL_WINDOW_FULLSCREEN_DESKTOP);
+ if(clay::launcher::active())input.start_with_pad_prompts();
+ if(clay::portable::external())log_start(graphics_options);
  update_input(window,input);
  ultramodern::preinit(rdram,native_window);fprintf(stderr,"{\"event\":\"native_entry\",\"entry\":\"80000400\"}\n");std::thread([rdram]{ultramodern::set_entrypoint_thread();recomp_context ctx{};ctx.status_reg=0x2000ff01;ctx.r29=S32(0x800fad80);ctx.r8=S32(0x80000450);ctx.f_odd=&ctx.f0.u32h;get_function(S32(0x80000400))(rdram,&ctx);}).detach();
  auto start=std::chrono::steady_clock::now(),next=start,last_gfx_change=start,last_poll_change=start;uint64_t watched_gfx=0,watched_polls=0;int exit_code=72;
@@ -178,7 +215,7 @@ int main(int argc,char** argv){
  graphics_options=selected_display;auto now=std::chrono::steady_clock::now();auto current_gfx=clay_gfx.load(),current_polls=clay_polls.load();if(current_gfx!=watched_gfx){watched_gfx=current_gfx;last_gfx_change=now;}if(current_polls!=watched_polls){watched_polls=current_polls;last_poll_change=now;}if(now>=next){fprintf(stderr,"{\"event\":\"progress\",\"vi\":%llu,\"gfx\":%llu,\"polls\":%llu}\n",(unsigned long long)clay_vis.load(),(unsigned long long)clay_gfx.load(),(unsigned long long)clay_polls.load());next=now+std::chrono::seconds(5);}if(done||(seconds>0&&std::chrono::duration<double>(now-start).count()>=seconds)){
   bool stalled=!done&&seconds>=10&&(now-last_gfx_change>std::chrono::seconds(2)||now-last_poll_change>std::chrono::seconds(2));
   exit_code=clay_gfx.load()?(stalled?73:0):72;
-  fprintf(stderr,"{\"event\":\"validation_end\",\"exit_code\":%d,\"stalled\":%s,\"gfx\":%llu,\"polls\":%llu}\n",exit_code,stalled?"true":"false",(unsigned long long)clay_gfx.load(),(unsigned long long)clay_polls.load());break;
+  fprintf(stderr,"{\"event\":\"validation_end\",\"exit_code\":%d,\"stalled\":%s,\"gfx\":%llu,\"polls\":%llu}\n",exit_code,stalled?"true":"false",(unsigned long long)clay_gfx.load(),(unsigned long long)clay_polls.load());clay::launcher::log("exit code "+std::to_string(exit_code));break;
  }SDL_Delay(4);}
  std::_Exit(exit_code);
 }

@@ -1,5 +1,6 @@
-// ClayTality 64 graphics configuration by djultra64.
+// ClayFighter 64 graphics configuration by djultra64.
 #pragma once
+#include <filesystem>
 #include <string_view>
 #include <string>
 namespace clay {
@@ -21,9 +22,17 @@ void validate_graphics(const GraphicsOptions&);
 // Shared settings are read as immutable copies by SDL and renderer threads.
 void set_graphics_options(const GraphicsOptions&);
 GraphicsOptions graphics_options();
+// Output size follows the internal render height and the selected aspect.
+void fit_output_to_render(GraphicsOptions&);
 // An absent file preserves first-launch defaults. Invalid files leave state intact.
-bool load_graphics_options(const std::string& path,std::string& error);
-bool save_graphics_options(const std::string& path,std::string& error);
-void set_graphics_storage(const std::string& path);
+// Under an external data root only the invalid rows are skipped; error lists them.
+bool load_graphics_options(const std::filesystem::path& path,std::string& error);
+bool save_graphics_options(const std::filesystem::path& path,std::string& error);
+void set_graphics_storage(const std::filesystem::path& path);
+// True when the player's own choice is on file or was made in this session.
+bool fullscreen_was_saved();
+// Full screen for this session only: saving omits it until the player chooses.
+void set_session_fullscreen();
+void fullscreen_chosen();
 bool persist_graphics_options(std::string& error);
 }
