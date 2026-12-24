@@ -275,7 +275,7 @@
       },
       "windows": {
         "file": "clayfighter64.exe",
-        "sha256": "pending",
+        "sha256": "1a5cba68a7930835baafc2e7261188f8836a0e48d50d80c1b86134ec632ffcd4",
         "font_decoder_sha256": "92bae9aa2b9346292e675c6410f6d3df665cbe1c15c167c9370f548f7cc8ba34"
       },
       "windows_dlls": {
