@@ -260,7 +260,7 @@ def build(args):
         archives['linux'] = output / (targets['linux'].name + '.tar.gz')
         archives['source'] = output / (stem + '-source.tar.gz')
         if args.appimage_tool:
-            archives['appimage'] = output / (targets['linux'].name + '.AppImage')
+            archives['appimage'] = output / f'ClayFighter64-{args.version}-x86_64.AppImage'
     if not args.linux_only:
         targets['windows'] = output / (stem + '-windows-x86_64')
         archives['windows'] = output / (targets['windows'].name + '.zip')

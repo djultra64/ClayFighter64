@@ -104,6 +104,8 @@ static void log_start(const clay::GraphicsOptions& o){
  for(int i=0;i<SDL_NumJoysticks();i++){const char* name=SDL_JoystickNameForIndex(i);clay::launcher::log(std::string("controller: ")+(name?name:"unnamed")+(SDL_IsGameController(i)?"":" (not supported)"));}
 }
 int main(int argc,char** argv){
+ // The Linux installer uses this when the desktop has no dialog tool. Touch no files here.
+ if(argc==4&&std::string(argv[1])=="--message-box")return SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION,argv[2],argv[3],nullptr)==0?0:1;
  clay::launcher::detach_console();
  std::filesystem::path rom,controls="config/controls.cfg",sc_assets;std::string test_input;double seconds=0;bool family_override=false,controls_override=false,hidden=false,rom_given=false,assets_given=false;
  std::filesystem::path pref_dir;

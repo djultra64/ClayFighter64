@@ -137,17 +137,27 @@ def load_rom(path):
         raise ValueError('Invalid N64 ROM header; select your own supported USA ROM.')
     return data
 
-def discover_roms(root):
-    """Find supported ROMs in the installation and adjacent ROMs folders."""
+def rom_directories(root):
     root = Path(root)
-    directories = [root]
-    for parent in (root, root.parent):
+    directories, parents = [root], [root, root.parent]
+    appimage = os.environ.get('APPIMAGE')
+    if appimage:
+        # The AppImage mount is read-only. Look first where the user can put files.
+        beside = Path(appimage).absolute().parent
+        directories = [beside, data_layout(root).data, root]
+        parents.insert(0, beside)
+    for parent in parents:
         try:
             directories.extend(p for p in parent.iterdir() if p.is_dir() and p.name.casefold() == 'roms')
         except OSError:
             continue
+    return list(dict.fromkeys(directories))
+
+
+def discover_roms(root):
+    """Find supported ROMs in the installation and adjacent ROMs folders."""
     found = {}
-    for directory in directories:
+    for directory in rom_directories(root):
         try:
             candidates = [p for p in directory.iterdir() if p.is_file() and p.suffix.lower() in (*ROM_SUFFIXES, '.zip')]
         except OSError:
@@ -228,6 +238,54 @@ def windows_message(message, error=False):
         ctypes.windll.user32.MessageBoxW(None, message, 'ClayFighter 64', 0x10 if error else 0x40)
 
 
+def linux_display():
+    return bool(os.environ.get('DISPLAY') or os.environ.get('WAYLAND_DISPLAY'))
+
+
+def linux_message(text):
+    """Show a message with the game's own SDL, without any desktop dialog tool."""
+    if not linux_display():
+        return False
+    env = os.environ.copy()
+    env['LD_LIBRARY_PATH'] = os.pathsep.join(filter(None, (str(ROOT / 'lib'), env.get('LD_LIBRARY_PATH'))))
+    commands = [[str(ROOT / 'clayfighter64'), '--message-box', 'ClayFighter 64', text]]
+    # SDL's X11 box needs fonts that a bare X server may lack; xmessage does not.
+    xmessage = shutil.which('xmessage')
+    if xmessage:
+        commands.append([xmessage, '-center', '-title', 'ClayFighter 64', text])
+    for command in commands:
+        try:
+            if subprocess.run(command, env=env).returncode == 0:
+                return True
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return False
+
+
+def linux_unattended():
+    """True when started from a desktop, with no terminal to answer questions."""
+    return (os.name != 'nt' and os.environ.get('RECOMPLAUNCHER') != '1' and
+            (sys.stdin is None or sys.stdin.closed or not sys.stdin.isatty()))
+
+
+def report_missing_roms(root, found):
+    directories = rom_directories(root)
+    folder = next((p for p in directories if os.access(p, os.W_OK)), directories[0])
+    missing = ' and '.join(title for digest, title in ((BASE_SHA, 'ClayFighter 63 1/3'),
+                                                       (SC_SHA, "ClayFighter: Sculptor's Cut"))
+                           if digest not in found)
+    message = ('ClayFighter 64 needs both of your own USA ROMs to set up: '
+               "ClayFighter 63 1/3 and ClayFighter: Sculptor's Cut.\n\n"
+               f'Not found yet: {missing}. Only unmodified USA versions are accepted.\n\n'
+               f'Put both ROM files (or ZIPs) in {folder}, then start ClayFighter 64 again.\n\n'
+               'You can also install zenity or kdialog to choose the files in a window, '
+               'or run this program from a terminal.')
+    if sys.stderr is not None:
+        print(message, file=sys.stderr)
+    linux_message(message)
+    return 1
+
+
 def one_line(error):
     return ' '.join(str(error).splitlines()).strip() or f'Asset preparation failed ({type(error).__name__}).'
 
@@ -245,7 +303,10 @@ def report_failure(error, graphical):
     if sys.stderr is not None:
         print(message, file=sys.stderr)
     if graphical:
-        windows_message(message, True)
+        if os.name == 'nt':
+            windows_message(message, True)
+        else:
+            linux_message(message)
     return 1
 
 
@@ -510,7 +571,8 @@ def main(argv=None):
     parser.add_argument('--root', type=Path, default=ROOT, help=argparse.SUPPRESS)
     parser.add_argument('--check', action='store_true', help='Verify previously imported local data.')
     args = parser.parse_args(argv)
-    graphical = os.name == 'nt' and not args.check and not args.roms
+    unattended = linux_unattended()
+    graphical = (os.name == 'nt' or unattended) and not args.check and not args.roms
     try:
         ready = installed(args.root) if args.check or not args.roms else False
     except (OSError, ValueError, RuntimeError) as error:
@@ -530,12 +592,20 @@ def main(argv=None):
             elif os.name == 'nt':
                 paths = windows_dialog(found)
             else:
-                paths = linux_dialog(found) if (os.environ.get('DISPLAY') or os.environ.get('WAYLAND_DISPLAY')) else None
+                paths = linux_dialog(found) if linux_display() else None
+                if paths is None and unattended and (sys.stdin is None or sys.stdin.closed):
+                    return report_missing_roms(args.root, found)
                 if paths is None:
                     paths = []
-                    for digest, label in ((BASE_SHA, 'Path to ClayFighter 63 1/3 USA ROM: '),
-                                          (SC_SHA, "Path to Sculptor's Cut USA ROM: ")):
-                        paths.append(found[digest] if digest in found else Path(input(label).strip().strip('"')))
+                    try:
+                        for digest, label in ((BASE_SHA, 'Path to ClayFighter 63 1/3 USA ROM: '),
+                                              (SC_SHA, "Path to Sculptor's Cut USA ROM: ")):
+                            paths.append(found[digest] if digest in found else Path(input(label).strip().strip('"')))
+                    except EOFError:
+                        # Scripts may pipe both paths. A desktop start has nothing to read.
+                        if not unattended:
+                            raise
+                        return report_missing_roms(args.root, found)
         except (EOFError, KeyboardInterrupt):
             print('\nInstallation cancelled. BOTH ROMs are required.', file=sys.stderr); return 1
         except (OSError, ValueError, subprocess.SubprocessError) as error:
@@ -548,7 +618,7 @@ def main(argv=None):
         install(args.root.resolve(), paths)
     except Exception as error:
         return report_failure(error, graphical)
-    if graphical: windows_message('Installation complete. You can now run Play ClayFighter 64.')
+    if graphical and os.name == 'nt': windows_message('Installation complete. You can now run Play ClayFighter 64.')
     return 0
 
 if __name__ == '__main__': sys.exit(main())
