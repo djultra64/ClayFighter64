@@ -1,4 +1,4 @@
-# ClayFighter 64 2.2.0 installation
+# ClayFighter 64 2.2.1 installation
 
 Project work by **djultra64**.
 
@@ -23,7 +23,7 @@ In the launcher, adjust display, sound and P1 keyboard settings. **Fight Screen*
 
 ## Linux
 
-Extract `clayfighter64-2.2.0-linux-x86_64.tar.gz` and open a terminal in its folder:
+Extract `clayfighter64-2.2.1-linux-x86_64.tar.gz` and open a terminal in its folder:
 
 ```sh
 ./'Install Assets.sh'
@@ -40,18 +40,18 @@ You can provide both paths directly, in either order:
 
 Use x86-64 Linux with glibc 2.35+, a GCC 12-compatible libstdc++, libgcc, zlib, X11 or XWayland, Vulkan 1.2 drivers and standard desktop and audio libraries. Installation and the launch scripts require Python 3.10+. SDL 2.32.10, D-Bus 1.16.2 and DXC are bundled.
 
-If available, save `clayfighter64-2.2.0-linux-x86_64.AppImage` in a writable folder. Run it from a terminal the first time so you can enter ROM paths if no graphical selector is available.
+If available, save `ClayFighter64-2.2.1-x86_64.AppImage` in a writable folder. Put both ROMs beside it, or in a `ROMs` folder there, and it finds them on the first start. Otherwise it opens Zenity or KDialog if available. Without either, run it from a terminal to enter the ROM paths.
 
 ```sh
-chmod +x clayfighter64-2.2.0-linux-x86_64.AppImage
-./clayfighter64-2.2.0-linux-x86_64.AppImage
+chmod +x ClayFighter64-2.2.1-x86_64.AppImage
+./ClayFighter64-2.2.1-x86_64.AppImage
 ```
 
 Standalone AppImage installs use `ClayFighter64-data/` beside the image. Keep that folder when replacing the image. The tarball works independently if your system cannot mount AppImages.
 
 ## Windows
 
-Extract `clayfighter64-2.2.0-windows-x86_64.zip`, then double-click **Install Assets.vbs**. The installer searches the game folder and `ROMs` folders inside or beside it. If either verified ROM is missing, select it with the graphical Browse button, then open **Play ClayFighter 64.vbs**. The Python runtime is included; you do not need to install Python.
+Extract `clayfighter64-2.2.1-windows-x86_64.zip`, then double-click **Install Assets.vbs**. The installer searches the game folder and `ROMs` folders inside or beside it. If either verified ROM is missing, select it with the graphical Browse button, then open **Play ClayFighter 64.vbs**. The Python runtime is included; you do not need to install Python.
 
 From a command prompt you can also pass both paths:
 
@@ -78,4 +78,4 @@ The package includes the latest user-supplied replacement announcement, stored a
 
 The installer explains the two-ROM requirement in its prompt, `--help`, and failure messages. Run `python3 tools/release/import_assets.py --check` on Linux (or `python\python.exe tools\release\import_assets.py --check` on Windows) to verify installed game data.
 
-The first controller used becomes player 1 and the next becomes player 2. Open Button Remap with the controller whose bindings you want to change. Each player has a separate portable profile; existing controls are used as the starting point for player 2 until it is customized.
+The first controller used becomes player 1 and the next becomes player 2. Open Button Remap with the controller whose bindings you want to change. It accepts buttons, triggers and right-stick directions, including C-buttons that a controller reports as its right stick. Each player has a separate portable profile; existing controls are used as the starting point for player 2 until it is customized.

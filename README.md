@@ -6,7 +6,7 @@
 
 # ClayFighter 64
 
-**Version 2.2.0 — Linux and Windows x86-64.** [Published releases](https://github.com/djultra64/ClayFighter64/releases/latest).
+**Version 2.2.1 — Linux and Windows x86-64.** [Published releases](https://github.com/djultra64/ClayFighter64/releases/latest).
 
 A community PC port and fusion of **ClayFighter 63⅓** and **ClayFighter: Sculptor's Cut**, built through static recompilation with N64Recomp, N64ModernRuntime, RSPRecomp, and RT64.
 
@@ -20,6 +20,8 @@ For me, **63⅓ has the more complete gameplay**, and I really like **Killer Ins
 
 Sculptor's Cut contributes **High Five, Lady Liberty, Lockjaw, and Zappa**, including their authentic character assets, portraits, and biographies. Combining that expanded cast with the 63⅓ foundation is what makes this my preferred, complete edition. It is a fusion with a deliberate gameplay choice, rather than a wholesale recreation of every difference in Sculptor's Cut.
 
+**Known limitations:** the four Sculptor's Cut characters keep their own move data, which does not include some of the moves the 63⅓ rules rely on. They therefore have no combo breakers, no Killer Instinct-style auto, linker, ender or ultra chains, and no forward dash.
+
 ## Why these decisions?
 
 - **Keep the 63⅓ foundation.** The recompiled CPU and RSP audio code, gameplay rules, and combat framework remain based on 63⅓. This preserves the gameplay and combo feel that motivated the project.
@@ -28,7 +30,9 @@ Sculptor's Cut contributes **High Five, Lady Liberty, Lockjaw, and Zappa**, incl
 - **Preserve the game's presentation.** The native menus, clay artwork, fonts, biographies, and animations remain central. The title reads 64, and the PC options extend the original interface.
 - **Require both original games.** Each ROM supplies a different part of the fusion. The installer validates both exact USA revisions and extracts the required data locally.
 
-[Version 2.2](docs/releases/2.2.0-notes.md) adds RecompLauncher support and improves installation, controller profile handling and release packaging.
+[Version 2.2.1](docs/releases/2.2.1-notes.md) fixes problems in Training Mode, character select, the Sculptor's Cut characters, the combo announcer text, controller remapping and Linux setup.
+
+Version 2.2 adds RecompLauncher support and improves installation, controller profile handling and release packaging.
 
 Version 2.1 improves ROM installation and starts the Windows game without a console window. Version 2.0 adds Training Mode and portable persistence for the original game options.
 
@@ -62,7 +66,7 @@ The launcher offers display, sound and P1 keyboard settings. Use **Fight Screen*
 
 ## Download and play
 
-For standalone play, choose `clayfighter64-2.2.0-linux-x86_64.tar.gz` or `clayfighter64-2.2.0-windows-x86_64.zip`. If offered, [`clayfighter64-2.2.0-linux-x86_64.AppImage`](docs/INSTALL.md#linux) runs without extraction.
+For standalone play, choose `clayfighter64-2.2.1-linux-x86_64.tar.gz` or `clayfighter64-2.2.1-windows-x86_64.zip`. If offered, [`ClayFighter64-2.2.1-x86_64.AppImage`](docs/INSTALL.md#linux) runs without extraction.
 
 1. Download the Linux or Windows package matching your release from [Releases](https://github.com/djultra64/ClayFighter64/releases/latest), then extract the entire archive into a writable folder.
 2. Run **Install Assets.sh** on Linux or **Install Assets.vbs** on Windows.
@@ -86,13 +90,13 @@ Actions map to physical button positions. Names and glyphs follow the last activ
 | Combat C-right | B (east) | Circle (east) | A (east) | L |
 | Start / pause | Menu / Start | Options | + | Enter |
 
-Other keyboard defaults: **Shift** for Z trigger, **Q/E** for L/R, and **I/K/J/L** for C up/down/left/right. **Options → Button Remap** changes combat actions; menu and pause navigation retain their defaults. The first controller used becomes P1; the next becomes P2. The controller that opens Button Remap edits its own player profile, saved independently; keyboard remains on P1.
+Other keyboard defaults: **Shift** for Z trigger, **Q/E** for L/R, and **I/K/J/L** for C up/down/left/right. **Options → Button Remap** changes combat actions; menu and pause navigation retain their defaults. The first controller used becomes P1; the next becomes P2. The controller that opens Button Remap edits its own player profile, saved independently; keyboard remains on P1. Buttons, triggers and right-stick directions can all be bound, including C-buttons that a controller reports as its right stick.
 
 Use **Auto/Xbox/PlayStation/Switch** in Button Remap, or `--family auto|xbox|playstation|switch`, when automatic detection is ambiguous. Saved remapping overrides combat defaults.
 
 ## Validation
 
-See the [2.2.0 release notes](docs/releases/2.2.0-notes.md) for the scope of this release.
+See the [2.2.1 release notes](docs/releases/2.2.1-notes.md) for the scope of this release.
 
 The [2.0 validation record](docs/releases/2.0-validation.md) describes the native
 checks, portable package installation, Training runs, restart scenarios and
@@ -102,7 +106,7 @@ are recorded separately.
 
 ## Build and contribute
 
-[Source and build prerequisites](docs/BUILD.md) describe ROM-derived code generation, the pinned SDK, the separate Windows build, and `clayfighter64-2.2.0-source.tar.gz`. ROMs and generated game data remain local. Please report issues with version, OS, GPU/driver, controller family, settings, and reproducible steps.
+[Source and build prerequisites](docs/BUILD.md) describe ROM-derived code generation, the pinned SDK, the separate Windows build, and `clayfighter64-2.2.1-source.tar.gz`. ROMs and generated game data remain local. Please report issues with version, OS, GPU/driver, controller family, settings, and reproducible steps.
 
 ## AI Disclosure
 

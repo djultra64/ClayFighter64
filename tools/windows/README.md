@@ -44,7 +44,7 @@ and follow [PACKAGING.md](../../docs/PACKAGING.md) for the Windows ZIP.
 
 ## Development fixtures
 
-`test.ps1 -Version 2.2.0` runs CTest and checks that the original framebuffer
+`test.ps1 -Version 2.2.1` runs CTest and checks that the original framebuffer
 caller with the cooperative yield removed times out. The suite includes
 original/SC dispatch, sprite writers, two-controller routing and scripted
 virtual pads. See the release record for actual results. Fixture preparation

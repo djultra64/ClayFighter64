@@ -1,16 +1,16 @@
-# ClayFighter 64 2.2.0 source and builds
+# ClayFighter 64 2.2.1 source and builds
 
 Original port work by **djultra64**. The Git checkout and
-`clayfighter64-2.2.0-source.tar.gz` contain authored sources, tools, public
+`clayfighter64-2.2.1-source.tar.gz` contain authored sources, tools, public
 configuration, tests, artwork and notices. Generate CPU and RSP translations
 locally from your own ROMs. Keep those translations and extracted data private.
 
 ## SDK and private generation
 
 Use the exact revisions and nested repositories in
-[`config/dependencies-2.2.0.json`](../config/dependencies-2.2.0.json).
+[`config/dependencies-2.2.1.json`](../config/dependencies-2.2.1.json).
 Set `CLAY_SDK_ROOT` to an SDK with `deps/N64Recomp`, `deps/N64ModernRuntime`,
-`deps/rt64` and `deps/spimdisasm`. The 2.2.0 release reattaches the unchanged
+`deps/rt64` and `deps/spimdisasm`. The 2.2.1 release reattaches the unchanged
 `clayfighter64-2.0-sdk-source.tar.gz`, which holds these same revisions and
 can be used instead of assembling the repositories manually. Preserve upstream
 licenses and keep source trees read-only during the host build.
@@ -84,7 +84,7 @@ Use Ubuntu's D-Bus development library for linking. For distribution,
 set `CLAY_211_LINUX` to the extracted installation directory from the
 published 2.1.1 Linux tarball. Its Homebrew-built D-Bus 1.16.2 avoids
 the Ubuntu runtime library's dependency on libsystemd. Check the staged
-library against the SHA-256 in `config/dependencies-2.2.0.json`.
+library against the SHA-256 in `config/dependencies-2.2.1.json`.
 
 ```sh
 flags="-I$prefix/include/SDL2 -D_REENTRANT -I/usr/include/dbus-1.0 -I$lib/dbus-1.0/include -D_GNU_SOURCE=1 $map"
