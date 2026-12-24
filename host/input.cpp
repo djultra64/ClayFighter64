@@ -14,7 +14,7 @@ static constexpr uint16_t masks[] = {0x8000,0x4000,0x1000,0x2000,0x20,0x10,8,4,2
 static const char* actions[] = {"Primary action", "Secondary action", "Start", "Z trigger", "L shoulder", "R shoulder", "C up", "C down", "C left", "C right", "Move up", "Move down", "Move left", "Move right", "Restart training", "Training pause"};
 static constexpr Physical defaults[] = {Physical::South,Physical::West,Physical::Start,Physical::LeftTrigger,Physical::LeftShoulder,Physical::RightShoulder,Physical::North,Physical::RightTrigger,Physical::Back,Physical::East,Physical::DUp,Physical::DDown,Physical::DLeft,Physical::DRight,Physical::LeftStick,Physical::RightStick};
 static const char* keys[] = {"Z","X","Return","Left Shift","Q","E","I","K","J","L","Up","Down","Left","Right","F5","Escape"};
-static const char* physical_names[] = {"south","east","west","north","start","back","left_shoulder","right_shoulder","left_trigger","right_trigger","dpad_up","dpad_down","dpad_left","dpad_right","left_stick","right_stick","right_stick_up","right_stick_down","right_stick_left","right_stick_right"};
+static const char* physical_names[] = {"south","east","west","north","start","back","left_shoulder","right_shoulder","left_trigger","right_trigger","dpad_up","dpad_down","dpad_left","dpad_right","left_stick","right_stick","right_stick_up","right_stick_down","right_stick_left","right_stick_right","extra_1","extra_2","extra_3","extra_4","extra_5","extra_6","extra_7","extra_8"};
 static_assert(std::size(physical_names)==physical_count);
 // Names used by "button.NAME=" and "key.NAME=" rows, in Action order.
 static const char* action_keys[] = {"primary","secondary","start","trigger","left_shoulder","right_shoulder","c_up","c_down","c_left","c_right","up","down","left","right","training_restart","training_pause"};
@@ -53,9 +53,9 @@ Prompt Mapper::prompt(Action a) const {
     auto b=binding(a); auto f=family(); std::string glyph,name;
     if(f==Family::Keyboard) return {a,action_name(a),"["+b.key+"]",b.key};
     size_t p=size_t(b.button);
-    const char* xbox[]={"A","B","X","Y","Menu","View","LB","RB","LT","RT","D-pad up","D-pad down","D-pad left","D-pad right","LS click","RS click","RS up","RS down","RS left","RS right"};
-    const char* ps[]={"Cross","Circle","Square","Triangle","Options","Share","L1","R1","L2","R2","D-pad up","D-pad down","D-pad left","D-pad right","L3","R3","RS up","RS down","RS left","RS right"};
-    const char* sw[]={"B","A","Y","X","+","-","L","R","ZL","ZR","D-pad up","D-pad down","D-pad left","D-pad right","L stick","R stick","R stick up","R stick down","R stick left","R stick right"};
+    const char* xbox[]={"A","B","X","Y","Menu","View","LB","RB","LT","RT","D-pad up","D-pad down","D-pad left","D-pad right","LS click","RS click","RS up","RS down","RS left","RS right","Extra 1","Extra 2","Extra 3","Extra 4","Extra 5","Extra 6","Extra 7","Extra 8"};
+    const char* ps[]={"Cross","Circle","Square","Triangle","Options","Share","L1","R1","L2","R2","D-pad up","D-pad down","D-pad left","D-pad right","L3","R3","RS up","RS down","RS left","RS right","Extra 1","Extra 2","Extra 3","Extra 4","Extra 5","Extra 6","Extra 7","Extra 8"};
+    const char* sw[]={"B","A","Y","X","+","-","L","R","ZL","ZR","D-pad up","D-pad down","D-pad left","D-pad right","L stick","R stick","R stick up","R stick down","R stick left","R stick right","Extra 1","Extra 2","Extra 3","Extra 4","Extra 5","Extra 6","Extra 7","Extra 8"};
     static_assert(std::size(xbox)==physical_count&&std::size(ps)==physical_count&&std::size(sw)==physical_count);
     name=(f==Family::Switch?sw:f==Family::PlayStation?ps:xbox)[p];
     if(f==Family::PlayStation&&p<4) {const char* symbols[]={"×","○","□","△"};glyph=symbols[p];}

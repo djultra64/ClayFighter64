@@ -57,6 +57,32 @@ static Family detect(SDL_GameController* pad) {
     if(t==SDL_CONTROLLER_TYPE_UNKNOWN&&unknown_pad_family!=Family::Auto)return unknown_pad_family;
     return Family::Xbox; // Ambiguous devices can be overridden in Mapper/config.
 }
+// Raw buttons left over once the mapping has placed every button the game reads.
+// This covers Guide, Share and buttons the mapping does not name at all.
+static std::vector<int> extra_buttons(SDL_GameController* pad) {
+    auto* joystick=SDL_GameControllerGetJoystick(pad);const int total=SDL_JoystickNumButtons(joystick);
+    std::vector<bool> used(size_t(std::max(total,0)));
+    if(char* mapping=SDL_GameControllerMapping(pad)){
+        const std::string text=mapping;SDL_free(mapping);
+        for(size_t at=0;at<text.size();){
+            const size_t end=std::min(text.find(',',at),text.size()),colon=text.find(':',at);
+            if(colon<end){
+                const auto name=text.substr(at,colon-at),value=text.substr(colon+1,end-colon-1);
+                if(name!="guide"&&name!="misc1"&&name!="touchpad"&&name.rfind("paddle",0)!=0&&value.size()>1&&value[0]=='b'){
+                    const int raw=std::atoi(value.c_str()+1);if(raw>=0&&raw<total)used[size_t(raw)]=true;
+                }
+            }
+            at=end+1;
+        }
+    }
+    std::vector<int> extras;
+    for(int raw=0;raw<total&&extras.size()<extra_count;raw++)if(!used[size_t(raw)])extras.push_back(raw);
+    return extras;
+}
+static std::optional<Physical> extra_physical(const std::vector<int>& extras,int raw) {
+    for(size_t i=0;i<extras.size();i++)if(extras[i]==raw)return Physical(size_t(Physical::Extra1)+i);
+    return {};
+}
 static float axis(Sint16 v) {if(std::abs(int(v))<=6000)return 0;return v<0?float(v)/32768.f:float(v)/32767.f;}
 // Right-stick directions act as buttons with the trigger threshold. A held direction
 // releases a little lower, so an analog stick resting near the threshold cannot chatter.
@@ -66,14 +92,14 @@ static void stick_directions(int value,bool& negative,bool& positive) {
 SdlInput::~SdlInput() {for(auto* pad:pads_)SDL_GameControllerClose(pad);}
 void SdlInput::find_controller() {
     for(auto it=pads_.begin();it!=pads_.end();){
-        if(!SDL_GameControllerGetAttached(*it)){activity_.erase(SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(*it)));if(pad_==*it){pad_=nullptr;instance_=-1;}SDL_GameControllerClose(*it);it=pads_.erase(it);}else ++it;
+        if(!SDL_GameControllerGetAttached(*it)){const auto id=SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(*it));activity_.erase(id);extras_.erase(id);if(pad_==*it){pad_=nullptr;instance_=-1;}SDL_GameControllerClose(*it);it=pads_.erase(it);}else ++it;
     }
     // SDL emits controller activity only for opened devices. Keep every mapped
     // pad open so a second/newly attached device can become the active one.
     for(int i=0;i<SDL_NumJoysticks();i++)if(SDL_IsGameController(i)){
         auto id=SDL_JoystickGetDeviceInstanceID(i);bool opened=false;
         for(auto* pad:pads_)if(SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad))==id){opened=true;break;}
-        if(!opened)if(auto* pad=SDL_GameControllerOpen(i))pads_.push_back(pad);
+        if(!opened)if(auto* pad=SDL_GameControllerOpen(i)){pads_.push_back(pad);extras_[id]=extra_buttons(pad);}
     }
     if(!pad_&&!pads_.empty()){pad_=pads_.front();instance_=SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad_));}
 }
@@ -87,6 +113,9 @@ void SdlInput::set_preferred_instances(int32_t first,int32_t second){
  preferred_={first,second};assigned_={-1,-1};
 }
 void SdlInput::event(const SDL_Event& e) {
+    // Mapped buttons also arrive as joystick events; only the leftover ones count here.
+    std::optional<Physical> extra;
+    if(e.type==SDL_JOYBUTTONDOWN){auto it=extras_.find(e.jbutton.which);if(it!=extras_.end())extra=extra_physical(it->second,e.jbutton.button);}
     {std::lock_guard lock(settings_mutex);if(capture_action){
         bool captured=false;
         auto& target=editing_player==0?mapper_:second_mapper_;
@@ -97,6 +126,8 @@ void SdlInput::event(const SDL_Event& e) {
             if(name&&*name){target.remap_key(*capture_action,name);captured=true;}
         } else if(e.type==SDL_CONTROLLERBUTTONDOWN&&e.cbutton.which==editing_device){
             auto button=physical(SDL_GameControllerButton(e.cbutton.button));if(button){target.remap(*capture_action,*button);captured=true;}
+        } else if(extra&&e.jbutton.which==editing_device){
+            target.remap(*capture_action,*extra);captured=true;
         } else if(e.type==SDL_CONTROLLERAXISMOTION&&e.caxis.which==editing_device){
             const bool negative=e.caxis.value<-16384,positive=e.caxis.value>16384;std::optional<Physical> direction;
             if(e.caxis.axis==SDL_CONTROLLER_AXIS_TRIGGERLEFT&&positive)direction=Physical::LeftTrigger;
@@ -118,7 +149,7 @@ void SdlInput::event(const SDL_Event& e) {
         }
         for(size_t i=0;i<action_count;i++)if(e.key.keysym.scancode==SDL_GetScancodeFromName(mapper_.binding(Action(i)).key.c_str())||e.key.keysym.scancode==SDL_GetScancodeFromName(menu_mapper_.binding(Action(i)).key.c_str())){keyboard_activity_=true;pad_activity_=false;break;}
     }
-    bool meaningful=e.type==SDL_CONTROLLERBUTTONDOWN;
+    bool meaningful=e.type==SDL_CONTROLLERBUTTONDOWN||extra.has_value();
     if(e.type==SDL_CONTROLLERAXISMOTION){
         auto& history=activity_[e.caxis.which];
         if(e.caxis.axis==SDL_CONTROLLER_AXIS_LEFTX||e.caxis.axis==SDL_CONTROLLER_AXIS_LEFTY){
@@ -137,7 +168,7 @@ void SdlInput::event(const SDL_Event& e) {
         }
     }
     if(meaningful){
-        Sint32 id=e.type==SDL_CONTROLLERBUTTONDOWN?e.cbutton.which:e.caxis.which;
+        Sint32 id=extra?e.jbutton.which:e.type==SDL_CONTROLLERBUTTONDOWN?e.cbutton.which:e.caxis.which;
         find_controller();
         bool available=false;
         for(auto* p:pads_)if(SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(p))==id)available=true;
@@ -208,6 +239,8 @@ std::array<State,2> SdlInput::poll_players(bool combat) {
         stick_directions(SDL_GameControllerGetAxis(pad,SDL_CONTROLLER_AXIS_RIGHTY),held[0],held[1]);
         stick_directions(SDL_GameControllerGetAxis(pad,SDL_CONTROLLER_AXIS_RIGHTX),held[2],held[3]);
         for(size_t i=0;i<4;i++)snapshot.buttons[size_t(Physical::RightStickUp)+i]=held[i];
+        const auto& extras=extras_[assigned_[player]];
+        for(size_t i=0;i<extras.size();i++)snapshot.buttons[size_t(Physical::Extra1)+i]=SDL_JoystickGetButton(SDL_GameControllerGetJoystick(pad),extras[i]);
         snapshot.x=axis(SDL_GameControllerGetAxis(pad,SDL_CONTROLLER_AXIS_LEFTX));snapshot.y=-axis(SDL_GameControllerGetAxis(pad,SDL_CONTROLLER_AXIS_LEFTY));
     }
     unsigned recent=0;if(!s.keyboard_activity&&assigned_[1]>=0&&assigned_[1]==instance_)recent=1;

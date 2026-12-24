@@ -3,6 +3,7 @@
 #include <SDL.h>
 #include <cassert>
 #include <cstdio>
+#include <string>
 using namespace clay::input;
 int main(){
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS,"1");
@@ -76,6 +77,34 @@ int main(){
         SDL_Event e;while(SDL_PollEvent(&e))input.event(e);
         auto players=input.poll_players(false);assert(players[0].buttons==0&&(players[1].buttons&0x8000)); // Newly attachedP2 owns its port while updating global prompts.
         SDL_JoystickSetVirtualButton(extra,SDL_CONTROLLER_BUTTON_A,0);SDL_JoystickClose(extra);SDL_JoystickDetachVirtual(second);
+    }
+    {
+        // An XInput pad whose extra button sends Guide or nothing SDL maps: it must still bind.
+        SDL_VirtualJoystickDesc pad_desc=desc;pad_desc.nbuttons=12;pad_desc.naxes=6;pad_desc.button_mask=0;pad_desc.axis_mask=0;
+        pad_desc.vendor_id=0x1234;pad_desc.product_id=0x5678;pad_desc.name="Clay extra button pad";
+        int probe=SDL_JoystickAttachVirtualEx(&pad_desc);assert(probe>=0);
+        char guid[33];SDL_JoystickGetGUIDString(SDL_JoystickGetDeviceGUID(probe),guid,sizeof guid);
+        const std::string mapping=std::string(guid)+",Clay extra button pad,a:b0,b:b1,x:b2,y:b3,leftshoulder:b4,rightshoulder:b5,back:b6,start:b7,guide:b8,leftstick:b9,rightstick:b10,leftx:a0,lefty:a1,lefttrigger:a2,rightx:a3,righty:a4,righttrigger:a5,";
+        assert(SDL_GameControllerAddMapping(mapping.c_str())>=0);
+        const auto id=SDL_JoystickGetDeviceInstanceID(probe);
+        SdlInput input;input.set_preferred_instances(id);input.poll();
+        auto* pad=SDL_JoystickOpen(probe);assert(pad);
+        auto pump=[&]{SDL_PumpEvents();SDL_Event e;while(SDL_PollEvent(&e))input.event(e);};
+        auto press=[&](int raw,int down){assert(SDL_JoystickSetVirtualButton(pad,raw,down)==0);pump();};
+        pump();
+        const struct{int raw;Physical expected;const char* label;} cases[]={{8,Physical::Extra1,"Extra 1"},{11,Physical::Extra2,"Extra 2"}};
+        for(const auto& c:cases){
+            press(0,1);press(0,0);input.poll(false);
+            begin_binding_edit();request_binding(Action::CRight);
+            press(c.raw,1);
+            assert(!binding_capture_active());
+            assert(input.mapper().binding(Action::CRight).button==c.expected);
+            assert(input.mapper().prompt(Action::CRight).button_name==c.label);
+            press(c.raw,0);end_binding_edit();input.poll(false);
+            press(c.raw,1);assert(input.poll(true).buttons&0x0001);
+            press(c.raw,0);assert(!(input.poll(true).buttons&0x0001));
+        }
+        SDL_JoystickClose(pad);SDL_JoystickDetachVirtual(probe);
     }
     SDL_JoystickDetachVirtual(index);SDL_DestroyWindow(window);SDL_Quit();
     puts("PASS: SDL virtual pad, last event order, repeat/jitter rejection, manual family, held trigger persistence");

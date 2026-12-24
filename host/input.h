@@ -14,8 +14,11 @@ enum class Action { Primary, Secondary, Start, Trigger, LeftShoulder, RightShoul
     CUp, CDown, CLeft, CRight, Up, Down, Left, Right, TrainingReset, TrainingPause, Count };
 enum class Physical { South, East, West, North, Start, Back, LeftShoulder, RightShoulder,
     LeftTrigger, RightTrigger, DUp, DDown, DLeft, DRight, LeftStick, RightStick,
-    RightStickUp, RightStickDown, RightStickLeft, RightStickRight, Count };
+    RightStickUp, RightStickDown, RightStickLeft, RightStickRight,
+    // Pad buttons the SDL mapping does not give the game, in raw button order.
+    Extra1, Extra2, Extra3, Extra4, Extra5, Extra6, Extra7, Extra8, Count };
 constexpr size_t action_count = size_t(Action::Count), physical_count = size_t(Physical::Count);
+constexpr size_t extra_count = physical_count - size_t(Physical::Extra1);
 struct Binding { Physical button; std::string key; };
 struct Snapshot {
     std::array<bool, physical_count> buttons{};
@@ -74,6 +77,8 @@ class SdlInput {
     std::unordered_map<int32_t,Activity> activity_;
     std::array<int32_t,2> preferred_{{-1,-1}}, assigned_{{-1,-1}};
     std::array<bool,2> connected_{{true,false}};
+    // Raw joystick buttons of each open pad that back Extra1 onwards.
+    std::unordered_map<int32_t,std::vector<int>> extras_;
     void find_controller();
 public:
     ~SdlInput();
