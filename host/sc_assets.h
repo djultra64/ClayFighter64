@@ -14,6 +14,8 @@ int clay_sc_definition_supported(uint8_t* rdram,uint64_t definition);
 int clay_sc_sequence_header_bytes(uint8_t* rdram,uint64_t sequence);
 void clay_sc_register_model(uint8_t* rdram,uint64_t model);
 void clay_sc_unregister_model(uint8_t* rdram,uint64_t model);
+int clay_sc_camera_lock_value(uint8_t* rdram,uint64_t actor,uint64_t record);
+void clay_sc_release_camera_lock(uint8_t* rdram,uint64_t actor);
 void clay_sc_demo_combat_selection(uint8_t* rdram,uint64_t combat_config);
 void clay_sc_demo_selection(uint8_t* rdram);
 }

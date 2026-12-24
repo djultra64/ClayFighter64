@@ -26,6 +26,9 @@ Optional remapping APIs are `remap(Action,Physical)` and
 manual family. The supplied config is directly editable. A UI can call the same
 APIs without rebuilding. Validate keyboard names using `SDL_GetScancodeFromName`
 and reject `SDL_SCANCODE_UNKNOWN` when accepting text from a remapping UI.
+Right-stick directions are digital physical positions named `right_stick_up`,
+`right_stick_down`, `right_stick_left` and `right_stick_right`; `right_stick` is
+the stick click. No default binding uses the directions.
 
 `Mapper::prompt(Action)` returns the actual binding's glyph and name. For
 Nintendo: physical south=B, east=A, west=Y, north=X. For PlayStation:

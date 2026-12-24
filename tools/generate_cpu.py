@@ -150,7 +150,8 @@ def main():
             else:
                 call = {'func_80001AA8': 'clay_sc_unregister_model(rdram, ctx->r4);',
                         'func_8003C740': 'clay_sc_demo_combat_selection(rdram, ctx->r4);',
-                        'func_8005D334': 'clay_sc_demo_selection(rdram);'}[name]
+                        'func_8005D334': 'clay_sc_demo_selection(rdram);',
+                        'func_80081918': 'clay_sc_release_camera_lock(rdram, ctx->r4);'}[name]
                 at = body.index('\n') + 1
                 body = body[:at] + '    ' + call + '\n' + body[at:]
         return body
@@ -249,6 +250,16 @@ def main():
             assert image[0x80088B88-VRAM+ROM_OFFSET:0x80088B88-VRAM+ROM_OFFSET+4].hex()=='27bdffe8'
             at=body.index('\n')+1
             return body[:at]+'    clay::training::prepare_input(rdram,ctx);\n'+body[at:]
+        if name=='func_80089708':
+            offset=0x80089AA0-VRAM+ROM_OFFSET;assert image[offset:offset+4].hex()=='0c01dd92'
+            call='    func_80077648(rdram, ctx);'
+            assert body.count(call)==2 and body.count('    // 0x80089AA0: jal')==1
+            at=body.index(call,body.index('    // 0x80089AA0: jal'))
+            return body[:at]+'    clay::training::hold_guard_input(rdram,ctx);\n'+body[at:]
+        if name=='func_80079E24':
+            assert image[0x80079E24-VRAM+ROM_OFFSET:0x80079E24-VRAM+ROM_OFFSET+4].hex()=='27bdffc8'
+            at=body.index('\n')+1
+            return body[:at]+'    clay::training::guard_input(rdram,ctx);\n'+body[at:]
         if name=='func_8007C338':
             address=0x8007C830;offset=address-VRAM+ROM_OFFSET
             assert image[offset:offset+4].hex()=='ad6e02c0'
@@ -399,6 +410,12 @@ def main():
         if name=='func_8003D940':
             assert image[0x3EE0C:0x3EE10].hex()=='3c048011'
             at=body.index('    // 0x8003E20C:');body=body[:at]+'    clay::begin_actor_interpolation_frame(rdram);\n'+body[at:]
+            for address in (0x8003E9AC,0x8003E9C0):
+                assert struct.unpack_from('>I',image,address-VRAM+ROM_OFFSET)[0]==0x0C016229
+                assert body.count(f'    // 0x{address:08X}: jal')==1
+            call='    func_800588A4(rdram, ctx);'
+            assert body.count(call)==2
+            body=body.replace(call,'    clay::begin_combo_text(rdram,ctx);\n'+call+'\n    clay::end_combo_text(rdram);')
         if name=='func_800438D8':
             assert image[0x4551C:0x45520].hex()=='0c02a1f1'
             at=body.index('    // 0x8004491C:');at=body.index('    func_800A87C4(rdram, ctx);',at)

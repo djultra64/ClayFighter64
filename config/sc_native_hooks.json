@@ -66,6 +66,21 @@
       "expected_rom_word": "27bdffc0",
       "insertion": "At function entry before original first instruction, call clay_sc_demo_combat_selection(rdram,ctx->r4);",
       "reason": "Shared combat loader covers normal, demo and alternate wrappers 3C650/3C6B4/3C70C. Overwrite only explicit demo P1 ID/palette before original actor loading; preserve P2, stage, mode and all defaults. The prior wrapper-only hook missed normal play."
+    },
+    {
+      "function": "func_80077648",
+      "instruction_vram": "0x80078DFC",
+      "expected_rom_word": "ad6c00b4",
+      "old_statement": "MEM_W(0XB4, ctx->r11) = ctx->r12;",
+      "new_statement": "MEM_W(0XB4, ctx->r11) = clay_sc_camera_lock_value(rdram, ctx->r10, ctx->r8);",
+      "reason": "Record byte +0x10 locks the camera and stage collision through world+0xB4. Store 2 for donor non-finisher records and keep 1 for original records and all Claytalities. All original readers test only for nonzero."
+    },
+    {
+      "function": "func_80081918",
+      "instruction_vram": "0x80081918",
+      "expected_rom_word": "27bdffa0",
+      "insertion": "At function entry before original first instruction, call clay_sc_release_camera_lock(rdram,ctx->r4);",
+      "reason": "Sculptor's Cut releases this lock at its counterpart (0x80067684-0x800676C0) once neither fighter has an opponent-hold point or an active finisher. The original engine clears it only at match reset, so donor throws left the camera and stage collision disabled. Only locks tagged 2 are released."
     }
   ],
   "must_not_patch": "Do not change opcode0x93 hurtboxstride at80092DE8: its14byteoperandstructure is shared acrossbothgames. Do not copy donorSC sequencecontextlayout (+8bytefields),global rules orwholeCPUengine. Do not relabel5.21metadata as5.20.",

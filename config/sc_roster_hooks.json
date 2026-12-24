@@ -1146,24 +1146,6 @@
     },
     {
       "function": "func_800636E4",
-      "instruction_vram": "0x80063a54",
-      "expected_rom_word": "24010003",
-      "category": "inverse_columns",
-      "new_statement": "ctx->r1 = clay_sc_roster_columns();",
-      "reason": "Inverse IDlookup computes cursor row and column by division/modulo3",
-      "confidence": "verified"
-    },
-    {
-      "function": "func_800636E4",
-      "instruction_vram": "0x80063a64",
-      "expected_rom_word": "24010003",
-      "category": "inverse_columns",
-      "new_statement": "ctx->r1 = clay_sc_roster_columns();",
-      "reason": "Inverse IDlookup computes cursor row and column by division/modulo3",
-      "confidence": "verified"
-    },
-    {
-      "function": "func_800636E4",
       "instruction_vram": "0x80063a94",
       "expected_rom_word": "24010003",
       "category": "inverse_columns",
@@ -1219,24 +1201,6 @@
     {
       "function": "func_8005E37C",
       "instruction_vram": "0x8005e90c",
-      "expected_rom_word": "2401000c",
-      "category": "slot_count",
-      "new_statement": "ctx->r1 = clay_sc_roster_count();",
-      "reason": "Reviewed draw loop, inverseIDsearch, per-slot animation counter or random eligible-slot modulus",
-      "confidence": "verified"
-    },
-    {
-      "function": "func_80061474",
-      "instruction_vram": "0x80061c18",
-      "expected_rom_word": "2401000c",
-      "category": "slot_count",
-      "new_statement": "ctx->r1 = clay_sc_roster_count();",
-      "reason": "Reviewed draw loop, inverseIDsearch, per-slot animation counter or random eligible-slot modulus",
-      "confidence": "verified"
-    },
-    {
-      "function": "func_80061474",
-      "instruction_vram": "0x80061f18",
       "expected_rom_word": "2401000c",
       "category": "slot_count",
       "new_statement": "ctx->r1 = clay_sc_roster_count();",
@@ -1340,6 +1304,78 @@
       "category": "secret_bit_shift",
       "new_statement": "ctx->r15 = clay_sc_roster_secret_shift(ctx->r12);",
       "reason": "Original(slot+23)%32 mapsold9..11 tobits0..2; preservedSCpositions needID-based mapping",
+      "confidence": "verified"
+    },
+    {
+      "function": "func_80061474",
+      "instruction_vram": "0x80061c18",
+      "expected_rom_word": "2401000c",
+      "category": "random_pool",
+      "new_statement": "ctx->r1 = clay_sc_roster_random_pool(rdram, 0);",
+      "reason": "Random modulus for two active players (12) or one (9) becomes the eligible cell count",
+      "confidence": "verified"
+    },
+    {
+      "function": "func_80061474",
+      "instruction_vram": "0x80061c38",
+      "expected_rom_word": "24010009",
+      "category": "random_pool",
+      "new_statement": "ctx->r1 = clay_sc_roster_random_pool(rdram, 0);",
+      "reason": "Random modulus for two active players (12) or one (9) becomes the eligible cell count",
+      "confidence": "verified"
+    },
+    {
+      "function": "func_80061474",
+      "instruction_vram": "0x80061c4c",
+      "expected_rom_word": "8faa0050",
+      "category": "random_slot",
+      "new_statement": "ctx->r10 = MEM_W(0x50, ctx->r29) = clay_sc_roster_random_slot(rdram, MEM_W(0x50, ctx->r29), 0);",
+      "reason": "Map the random index to an eligible grid cell before its column/row split",
+      "confidence": "verified"
+    },
+    {
+      "function": "func_80061474",
+      "instruction_vram": "0x80061c50",
+      "expected_rom_word": "24010003",
+      "category": "random_columns",
+      "new_statement": "ctx->r1 = clay_sc_roster_columns();",
+      "reason": "Shared divisor for the random cell column and row",
+      "confidence": "verified"
+    },
+    {
+      "function": "func_80061474",
+      "instruction_vram": "0x80061f18",
+      "expected_rom_word": "2401000c",
+      "category": "random_pool",
+      "new_statement": "ctx->r1 = clay_sc_roster_random_pool(rdram, 1);",
+      "reason": "Random modulus for two active players (12) or one (9) becomes the eligible cell count",
+      "confidence": "verified"
+    },
+    {
+      "function": "func_80061474",
+      "instruction_vram": "0x80061f38",
+      "expected_rom_word": "24010009",
+      "category": "random_pool",
+      "new_statement": "ctx->r1 = clay_sc_roster_random_pool(rdram, 1);",
+      "reason": "Random modulus for two active players (12) or one (9) becomes the eligible cell count",
+      "confidence": "verified"
+    },
+    {
+      "function": "func_80061474",
+      "instruction_vram": "0x80061f4c",
+      "expected_rom_word": "8fad004c",
+      "category": "random_slot",
+      "new_statement": "ctx->r13 = MEM_W(0x4C, ctx->r29) = clay_sc_roster_random_slot(rdram, MEM_W(0x4C, ctx->r29), 1);",
+      "reason": "Map the random index to an eligible grid cell before its column/row split",
+      "confidence": "verified"
+    },
+    {
+      "function": "func_80061474",
+      "instruction_vram": "0x80061f50",
+      "expected_rom_word": "24010003",
+      "category": "random_columns",
+      "new_statement": "ctx->r1 = clay_sc_roster_columns();",
+      "reason": "Shared divisor for the random cell column and row",
       "confidence": "verified"
     }
   ],

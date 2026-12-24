@@ -58,6 +58,11 @@ static Family detect(SDL_GameController* pad) {
     return Family::Xbox; // Ambiguous devices can be overridden in Mapper/config.
 }
 static float axis(Sint16 v) {if(std::abs(int(v))<=6000)return 0;return v<0?float(v)/32768.f:float(v)/32767.f;}
+// Right-stick directions act as buttons with the trigger threshold. A held direction
+// releases a little lower, so an analog stick resting near the threshold cannot chatter.
+static void stick_directions(int value,bool& negative,bool& positive) {
+    negative=value<(negative?-12288:-16384);positive=value>(positive?12288:16384);
+}
 SdlInput::~SdlInput() {for(auto* pad:pads_)SDL_GameControllerClose(pad);}
 void SdlInput::find_controller() {
     for(auto it=pads_.begin();it!=pads_.end();){
@@ -92,9 +97,13 @@ void SdlInput::event(const SDL_Event& e) {
             if(name&&*name){target.remap_key(*capture_action,name);captured=true;}
         } else if(e.type==SDL_CONTROLLERBUTTONDOWN&&e.cbutton.which==editing_device){
             auto button=physical(SDL_GameControllerButton(e.cbutton.button));if(button){target.remap(*capture_action,*button);captured=true;}
-        } else if(e.type==SDL_CONTROLLERAXISMOTION&&e.caxis.which==editing_device&&e.caxis.value>16384){
-            if(e.caxis.axis==SDL_CONTROLLER_AXIS_TRIGGERLEFT){target.remap(*capture_action,Physical::LeftTrigger);captured=true;}
-            if(e.caxis.axis==SDL_CONTROLLER_AXIS_TRIGGERRIGHT){target.remap(*capture_action,Physical::RightTrigger);captured=true;}
+        } else if(e.type==SDL_CONTROLLERAXISMOTION&&e.caxis.which==editing_device){
+            const bool negative=e.caxis.value<-16384,positive=e.caxis.value>16384;std::optional<Physical> direction;
+            if(e.caxis.axis==SDL_CONTROLLER_AXIS_TRIGGERLEFT&&positive)direction=Physical::LeftTrigger;
+            if(e.caxis.axis==SDL_CONTROLLER_AXIS_TRIGGERRIGHT&&positive)direction=Physical::RightTrigger;
+            if(e.caxis.axis==SDL_CONTROLLER_AXIS_RIGHTX&&(negative||positive))direction=negative?Physical::RightStickLeft:Physical::RightStickRight;
+            if(e.caxis.axis==SDL_CONTROLLER_AXIS_RIGHTY&&(negative||positive))direction=negative?Physical::RightStickUp:Physical::RightStickDown;
+            if(direction){target.remap(*capture_action,*direction);captured=true;}
         }
         }catch(const std::invalid_argument&){capture_status="BUTTON ALREADY USED BY ANOTHER ACTION";}
         if(captured){capture_action.reset();capture_status="BINDING SAVED";wait_release_=true;persist(target,editing_player);}
@@ -120,6 +129,11 @@ void SdlInput::event(const SDL_Event& e) {
             size_t trigger=e.caxis.axis==SDL_CONTROLLER_AXIS_TRIGGERLEFT?0:1;
             bool down=e.caxis.value>16384;
             meaningful=down&&!history.trigger_down[trigger];history.trigger_down[trigger]=down;
+        } else if(e.caxis.axis==SDL_CONTROLLER_AXIS_RIGHTX||e.caxis.axis==SDL_CONTROLLER_AXIS_RIGHTY) {
+            size_t base=e.caxis.axis==SDL_CONTROLLER_AXIS_RIGHTY?0:2;
+            auto previous=history.right_down;auto& down=history.right_down;
+            stick_directions(e.caxis.value,down[base],down[base+1]);
+            meaningful=(down[base]&&!previous[base])||(down[base+1]&&!previous[base+1]);
         }
     }
     if(meaningful){
@@ -190,6 +204,10 @@ std::array<State,2> SdlInput::poll_players(bool combat) {
         for(size_t i=0;i<4;i++)snapshot.buttons[size_t(Physical::DUp)+i]=SDL_GameControllerGetButton(pad,directions[i]);
         snapshot.buttons[size_t(Physical::LeftStick)]=SDL_GameControllerGetButton(pad,SDL_CONTROLLER_BUTTON_LEFTSTICK);
         snapshot.buttons[size_t(Physical::RightStick)]=SDL_GameControllerGetButton(pad,SDL_CONTROLLER_BUTTON_RIGHTSTICK);
+        auto& held=activity_[assigned_[player]].right_held;
+        stick_directions(SDL_GameControllerGetAxis(pad,SDL_CONTROLLER_AXIS_RIGHTY),held[0],held[1]);
+        stick_directions(SDL_GameControllerGetAxis(pad,SDL_CONTROLLER_AXIS_RIGHTX),held[2],held[3]);
+        for(size_t i=0;i<4;i++)snapshot.buttons[size_t(Physical::RightStickUp)+i]=held[i];
         snapshot.x=axis(SDL_GameControllerGetAxis(pad,SDL_CONTROLLER_AXIS_LEFTX));snapshot.y=-axis(SDL_GameControllerGetAxis(pad,SDL_CONTROLLER_AXIS_LEFTY));
     }
     unsigned recent=0;if(!s.keyboard_activity&&assigned_[1]>=0&&assigned_[1]==instance_)recent=1;

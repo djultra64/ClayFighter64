@@ -1,6 +1,7 @@
 // Native 4x4 selector preparation, preserving the original three columns; djultra64.
 #include "sc_roster.h"
 #include "sc_assets.h"
+#include "main_menu.h"
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -128,6 +129,25 @@ extern "C" int clay_sc_roster_slot_unlocked(uint8_t*rdram,uint64_t slot){
  int id=clay_sc_roster_id_from_slot(slot);if(id!=13&&id!=4&&id!=3)return 1;
  uint32_t state=MEM_W(0,gpr(S32(0x800DDD40)));if(!ram(state,0x22))throw std::runtime_error("Native selector unlock state unavailable");return(MEM_HU(0x20,gpr(S32(state)))&(1u<<clay_sc_roster_secret_shift(slot)))!=0;
 }
+namespace {
+// Random and timer-expiry candidates. Two active players (9E==2) may mirror, as
+// in the original; otherwise the other cursor's cell is avoided. Outside Training,
+// one player keeps the original nine cells and their sidestep within three columns.
+std::vector<int> random_slots(uint8_t*rdram,int player){
+ const uint32_t state=MEM_W(0,gpr(S32(0x800DDD30)));if(!ram(state,0x118))throw std::runtime_error("Expanded selector state unavailable");
+ const bool versus=MEM_H(0x9E,gpr(S32(state)))==2;const uint32_t other=state+(player?0x78:0x80);
+ const int taken=versus?-1:MEM_W(4,gpr(S32(other)))*4+MEM_W(0,gpr(S32(other)));
+ std::vector<int> slots;
+ if(versus||clay::main_menu::training_requested()){for(int slot=0;slot<16;slot++)if(slot!=taken&&clay_sc_roster_slot_unlocked(rdram,slot))slots.push_back(slot);}
+ else for(int i=0;i<9;i++){const int row=i/3*4,col=i%3;slots.push_back(row+(row+col==taken?(col+1)%3:col));}
+ return slots;
+}
+}
+extern "C" int clay_sc_roster_random_pool(uint8_t*rdram,int player){
+ if(!clay_roster::enabled())return MEM_H(0x9E,gpr(S32(MEM_W(0,gpr(S32(0x800DDD30))))))==2?12:9;
+ return int(random_slots(rdram,player).size());
+}
+extern "C" int clay_sc_roster_random_slot(uint8_t*rdram,int index,int player){return clay_roster::enabled()?random_slots(rdram,player).at(index):index;}
 extern "C" uint64_t clay_sc_roster_coordinate_address(uint8_t*rdram,uint64_t original_address){
  if(!clay_roster::enabled())return original_address;
  uint32_t offset=uint32_t(original_address)-0x800DABE8u;if(offset>=64)throw std::runtime_error("Native selector coordinate outside grid");return ADD32(clay_sc_roster_coordinates(rdram),offset);

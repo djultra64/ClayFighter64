@@ -1,6 +1,6 @@
 {
   "author": "djultra64",
-  "scope": "ONLY original main fighter body sprite draw; original60Hz simulation unchanged",
+  "scope": "Original main fighter body sprite draw is interpolated; both combo text draws are excluded from interpolation; original60Hz simulation unchanged",
   "hooks": [
     {
       "pc": "0x8009db18",
@@ -31,6 +31,18 @@
       "original_word": "0x8faa00fc",
       "position": "after originalA87C4 returns",
       "code": "clay::end_actor_piece(rdram);"
+    },
+    {
+      "pc": "0x8003E9AC",
+      "original_word": "0x0c016229",
+      "position": "around func_800588A4 for the first combo text (0x801079E0)",
+      "code": "clay::begin_combo_text(rdram,ctx); original call; clay::end_combo_text(rdram);"
+    },
+    {
+      "pc": "0x8003E9C0",
+      "original_word": "0x0c016229",
+      "position": "around func_800588A4 for the second combo text (0x80107F40), before training::draw_hud",
+      "code": "clay::begin_combo_text(rdram,ctx); original call; clay::end_combo_text(rdram);"
     }
   ],
   "actor_pointers": [
@@ -61,17 +73,24 @@
       "0x6400000D",
       "1"
     ],
-    "bytes_added_per_piece": 48
+    "bytes_added_per_piece": 48,
+    "combo_text_group": [
+      "0x6400000C",
+      "0",
+      "0x00000001",
+      "0"
+    ],
+    "bytes_added_per_combo_text": 32
   },
   "matching_guards": [
     "ValidP1/P2actor only",
-    "No menu/HUD/generic spritehook",
+    "No menu/HUD/generic spritehook except the combo text exclusion",
     "Max128pieces",
     "Stableactor/definition/spritepointer",
     "Finitepositions",
     "Positionjumpgreaterthan64invalidatesID",
     "NewcombatinvocationinvalidatesallIDs",
-    "Original/60Hz presentation bypass",
+    "Original/60Hz presentation bypass for fighter tags; Original presentation bypass for combo text",
     "RepeatoriginalidentityLOADafterpopisolatesfollowingdraws",
     "FNV1a64 of ENTIREdescriptor/palette/pixels protectsagainstsameaddressposebufferreuse"
   ],
@@ -105,7 +124,8 @@
       "0x8009DD30",
       "0x8009E000"
     ],
-    "frame_added_byte_limit": 12288,
+    "frame_added_byte_limit": 12224,
+    "combo_text_reserved_bytes": 64,
     "other_native_pool_requests": "unaltered"
   },
   "sprite_bound": {

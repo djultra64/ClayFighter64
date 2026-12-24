@@ -19,6 +19,8 @@ int clay_sc_roster_extra_allowed(uint64_t id);
 int clay_sc_roster_unlock_flags(uint64_t flags);
 int clay_sc_roster_slot_unlocked(uint8_t* rdram,uint64_t slot);
 int clay_sc_roster_secret_shift(uint64_t slot);
+int clay_sc_roster_random_pool(uint8_t* rdram,int player);
+int clay_sc_roster_random_slot(uint8_t* rdram,int index,int player);
 uint64_t clay_sc_roster_coordinate_address(uint8_t* rdram,uint64_t original_address);
 uint64_t clay_sc_roster_coordinates(uint8_t* rdram);
 void clay_sc_roster_augment_portraits(uint8_t* rdram,recomp_context* ctx,uint64_t source_rom);

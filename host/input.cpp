@@ -14,7 +14,8 @@ static constexpr uint16_t masks[] = {0x8000,0x4000,0x1000,0x2000,0x20,0x10,8,4,2
 static const char* actions[] = {"Primary action", "Secondary action", "Start", "Z trigger", "L shoulder", "R shoulder", "C up", "C down", "C left", "C right", "Move up", "Move down", "Move left", "Move right", "Restart training", "Training pause"};
 static constexpr Physical defaults[] = {Physical::South,Physical::West,Physical::Start,Physical::LeftTrigger,Physical::LeftShoulder,Physical::RightShoulder,Physical::North,Physical::RightTrigger,Physical::Back,Physical::East,Physical::DUp,Physical::DDown,Physical::DLeft,Physical::DRight,Physical::LeftStick,Physical::RightStick};
 static const char* keys[] = {"Z","X","Return","Left Shift","Q","E","I","K","J","L","Up","Down","Left","Right","F5","Escape"};
-static const char* physical_names[] = {"south","east","west","north","start","back","left_shoulder","right_shoulder","left_trigger","right_trigger","dpad_up","dpad_down","dpad_left","dpad_right","left_stick","right_stick"};
+static const char* physical_names[] = {"south","east","west","north","start","back","left_shoulder","right_shoulder","left_trigger","right_trigger","dpad_up","dpad_down","dpad_left","dpad_right","left_stick","right_stick","right_stick_up","right_stick_down","right_stick_left","right_stick_right"};
+static_assert(std::size(physical_names)==physical_count);
 // Names used by "button.NAME=" and "key.NAME=" rows, in Action order.
 static const char* action_keys[] = {"primary","secondary","start","trigger","left_shoulder","right_shoulder","c_up","c_down","c_left","c_right","up","down","left","right","training_restart","training_pause"};
 template<size_t N> static size_t name_index(const char* const (&names)[N],const std::string& name) {size_t i=0;while(i<N&&name!=names[i])i++;return i;}
@@ -52,9 +53,10 @@ Prompt Mapper::prompt(Action a) const {
     auto b=binding(a); auto f=family(); std::string glyph,name;
     if(f==Family::Keyboard) return {a,action_name(a),"["+b.key+"]",b.key};
     size_t p=size_t(b.button);
-    const char* xbox[]={"A","B","X","Y","Menu","View","LB","RB","LT","RT","D-pad up","D-pad down","D-pad left","D-pad right","LS click","RS click"};
-    const char* ps[]={"Cross","Circle","Square","Triangle","Options","Share","L1","R1","L2","R2","D-pad up","D-pad down","D-pad left","D-pad right","L3","R3"};
-    const char* sw[]={"B","A","Y","X","+","-","L","R","ZL","ZR","D-pad up","D-pad down","D-pad left","D-pad right","L stick","R stick"};
+    const char* xbox[]={"A","B","X","Y","Menu","View","LB","RB","LT","RT","D-pad up","D-pad down","D-pad left","D-pad right","LS click","RS click","RS up","RS down","RS left","RS right"};
+    const char* ps[]={"Cross","Circle","Square","Triangle","Options","Share","L1","R1","L2","R2","D-pad up","D-pad down","D-pad left","D-pad right","L3","R3","RS up","RS down","RS left","RS right"};
+    const char* sw[]={"B","A","Y","X","+","-","L","R","ZL","ZR","D-pad up","D-pad down","D-pad left","D-pad right","L stick","R stick","R stick up","R stick down","R stick left","R stick right"};
+    static_assert(std::size(xbox)==physical_count&&std::size(ps)==physical_count&&std::size(sw)==physical_count);
     name=(f==Family::Switch?sw:f==Family::PlayStation?ps:xbox)[p];
     if(f==Family::PlayStation&&p<4) {const char* symbols[]={"×","○","□","△"};glyph=symbols[p];}
     else glyph="["+name+"]";
@@ -102,7 +104,17 @@ bool Mapper::load(const std::filesystem::path& path,std::string& error) {
             std::getline(row>>std::ws,key);const size_t p=name_index(physical_names,physical);
             if(p==physical_count||key.empty())throw std::invalid_argument("Invalid button/key");
             if(external)next.bindings_[index]={Physical(p),checked_key(key)};
-            else {next.remap(Action(index),Physical(p));next.remap_key(Action(index),key);}
+            else {
+                // The two shortcuts trade places as in remap; other conflicts are checked at the end.
+                const size_t reset=size_t(Action::TrainingReset),pause=size_t(Action::TrainingPause);
+                auto& binding=next.bindings_[index];
+                if(index==reset||index==pause) {
+                    auto& other=next.bindings_[index==reset?pause:reset];
+                    if(other.button==Physical(p))other.button=binding.button;
+                    if(other.key==key)other.key=binding.key;
+                }
+                binding={Physical(p),key};assigned=true;
+            }
             return;
         }
         settings::Row entry;if(!settings::split(line,entry))return;

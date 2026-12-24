@@ -46,5 +46,7 @@ void run_match(uint8_t* rdram,recomp_context* ctx,recomp_func_t* original);
 void begin_combat(uint8_t* rdram);
 int32_t damage_applied(uint8_t* rdram,uint32_t target,unsigned amount,int32_t result,bool chip);
 void prepare_input(uint8_t* rdram,recomp_context* ctx);
+void hold_guard_input(uint8_t* rdram,recomp_context* ctx);
+void guard_input(uint8_t* rdram,recomp_context* ctx);
 void observe_world(uint8_t* rdram,uint32_t world,recomp_context* ctx=nullptr);
 }

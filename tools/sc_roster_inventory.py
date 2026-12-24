@@ -76,17 +76,24 @@ def main():
    elif dest==29 and result:regs[29]=result
    if op==9 and rs==0 and im==12:record(fn,pc,'slot_count_candidate',f'ctx->r{rt} = clay_sc_roster_count();','Review native12-slot loop/search/random modulus; never blanketchange campaignround limits','review')
    if op==0xA and im==12:record(fn,pc,'slot_limit_candidate',f'ctx->r{rt} = SIGNED(ctx->r{rs}) < clay_sc_roster_count() ? 1 : 0;','Review native slot/search bound; preserve campaignrules','review')
-   if fn=='func_800636E4' and op==9 and rs==0 and im==3:record(fn,pc,'inverse_columns',f'ctx->r{rt} = clay_sc_roster_columns();','Inverse IDlookup computes cursor row and column by division/modulo3')
+   # 63A54/63A64 compare the caller's player mode with 3; they are not column divisors.
+   if fn=='func_800636E4' and op==9 and rs==0 and im==3 and pc not in (0x80063A54,0x80063A64):record(fn,pc,'inverse_columns',f'ctx->r{rt} = clay_sc_roster_columns();','Inverse IDlookup computes cursor row and column by division/modulo3')
  # Reviewed twelve-slot counts: sound IDs12 remain unchanged at62258/62360.
  sound={0x80062258,0x80062360}
+ random_modulus={0x80061C18,0x80061F18} # Recorded below with their matching slot remap.
  kept=[]
  for c in candidates:
+  if int(c['instruction_vram'],16) in random_modulus:continue
   if int(c['instruction_vram'],16) not in sound:
    c['confidence']='verified';c['category']='slot_count';c['reason']='Reviewed draw loop, inverseIDsearch, per-slot animation counter or random eligible-slot modulus';hooks.append(c)
   else:kept.append(c)
  candidates=kept
  record('func_8005E37C',0x8005E700,'slot_unlock_predicate','ctx->r1 = clay_sc_roster_slot_unlocked(rdram, ctx->r12);','Original first9 cutoff cannot classify preservedoriginal secretcharacters shifted toindices12..14; use actual ID/unlockbits')
  record('func_8005E37C',0x8005E714,'secret_bit_shift','ctx->r15 = clay_sc_roster_secret_shift(ctx->r12);','Original(slot+23)%32 mapsold9..11 tobits0..2; preservedSCpositions needID-based mapping')
+ for player,base,register,local in ((0,0x80061C18,10,'0x50'),(1,0x80061F18,13,'0x4C')):
+  for pc in (base,base+0x20):record('func_80061474',pc,'random_pool',f'ctx->r1 = clay_sc_roster_random_pool(rdram, {player});','Random modulus for two active players (12) or one (9) becomes the eligible cell count')
+  record('func_80061474',base+0x34,'random_slot',f'ctx->r{register} = MEM_W({local}, ctx->r29) = clay_sc_roster_random_slot(rdram, MEM_W({local}, ctx->r29), {player});','Map the random index to an eligible grid cell before its column/row split')
+  record('func_80061474',base+0x38,'random_columns','ctx->r1 = clay_sc_roster_columns();','Shared divisor for the random cell column and row')
  # Dedupe annotations arising from repeated generated delay slots/constantproducer recognition.
  hooks=list({(h['function'],h['instruction_vram'],h['category']):h for h in hooks}.values())
  artifact={'author':'djultra64','status':'Exact original instruction inventory; review slot-count candidates and unresolved flag/bounds before atomic integration','module':['host/sc_roster.h','host/sc_roster.cpp'],'private_image':'local/sc_roster/asset-image-roster.z64','image_sha256':'26ccae86b452d4bacadf429e0b241751aeef58a41d676e7d6173974414dafd7d','layout':[ [0,1,2,6],[10,15,8,11],[14,5,9,12],[13,4,3,16]],'selector_allocation':{'function':'func_8005DDCC','instruction_vram':'0x8005DDF4','expected_rom_word':'240500b8','new_statement':'ctx->r5 = clay_sc_roster_state_bytes();','original_bytes':184,'expanded_bytes':280,'flags_offset':184,'coordinates_offset':216},'install':{'function':'func_8005DDCC','location':'Before final return after original epilogue','call':'clay_sc_roster_install(rdram,ctx);'},'portrait_shared_posthook':{'function':'func_800AFFE0','entry':'const gpr portrait_source=ctx->r4;','every_return':'clay_sc_roster_augment_portraits(rdram,ctx,portrait_source);','scope':'Only verifiedroster mode and sourceROMB6BA90; bothselector and genuinecachedHUD builder5AC38 reloadthisbank'},'verified_hooks':hooks,'review_candidates':candidates,'missing_required_hooks':['All direct 0x30/36/3C/42 per-row flip initializers need sidecar reset handling (install resets16flags)','Native3D tile border/background must match16positions; do not claim coherentUI from portrait/table presence alone']}

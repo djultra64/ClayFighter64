@@ -35,7 +35,7 @@ class Session {
     Options options_{};
     Phase phase_=Phase::Inactive;
     unsigned idle_=0,retry_=0,attempts_=0,successes_=0;
-    bool damaged_=false,reset_requested_=false,combo_finished_=true;
+    bool damaged_=false,reset_requested_=false,combo_finished_=true,guard_latched_=false;
     DamageView damage_{};
 public:
     void begin_selection();
@@ -45,7 +45,8 @@ public:
     void set_options(const Options& options);
     void damage(unsigned target,unsigned amount,bool chip);
     void combo_end();
-    bool combo_active() const{return !combo_finished_;}
+    void rest();
+    bool guard_latched() const{return guard_latched_;}
     FrameEffects tick(const FrameState& frame);
     // Called after measuring true damage, only for a verified final reserve.
     int protected_hp(int hp,unsigned damage,bool final_reserve) const;

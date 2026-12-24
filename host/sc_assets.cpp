@@ -15,6 +15,22 @@ const Donor*find(unsigned id){for(const auto& d:donors)if(d.id==id)return &d;ret
 uint32_t be32(const std::vector<uint8_t>& d,size_t o){if(o+4>d.size())throw std::runtime_error("SC asset manifest bounds");return(uint32_t(d[o])<<24)|(uint32_t(d[o+1])<<16)|(uint32_t(d[o+2])<<8)|d[o+3];}
 uint32_t rotr(uint32_t v,unsigned n){return(v>>n)|(v<<(32-n));}
 bool ram_address(uint32_t a,uint32_t n){return a>=0x80000000u&&uint64_t(a)+n<=0x80800000ull;}
+// Donor Hop Backward matches L or R alone (0x8030) and pre-empts the original63
+// strafe. Use the original63 L+R+Back trigger in the loaded copy only.
+void adapt_hop_backward(uint8_t* rdram,uint32_t def,uint32_t size){
+ auto half=[&](uint32_t p){return uint32_t(MEM_BU(0,S32(p)))<<8|uint32_t(MEM_BU(1,S32(p)));};
+ auto word=[&](uint32_t p){return half(p)<<16|half(p+2);};
+ const uint32_t count=word(def+0x18);uint64_t record=word(def+0x1C);
+ for(uint32_t i=0;i<count&&record+48<=size;i++){
+  const uint32_t at=def+uint32_t(record),length=word(at);if(length<48||record+length>size)return;
+  const uint32_t patterns=half(at+0x2C),offset=half(at+0x2E);
+  if(offset>=48&&uint64_t(offset)+uint64_t(patterns)*36<=length)for(uint32_t n=0;n<patterns;n++){
+   const uint32_t pattern=at+offset+n*36;
+   if(half(pattern)==0x8030&&half(pattern+2)==9){MEM_B(0,S32(pattern))=0;MEM_B(1,S32(pattern))=0x38;}
+  }
+  record+=length;
+ }
+}
 }
 std::string clay_sc::sha256(const std::vector<uint8_t>& input){
  constexpr uint32_t k[]{0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2};
@@ -39,10 +55,23 @@ extern "C" void clay_sc_register_model(uint8_t* rdram,uint64_t model){
  if(!clay_sc::enabled())return;
  uint32_t obj=model;if(!ram_address(obj,64))throw std::runtime_error("Invalid optional SC model");const auto*d=find(unsigned(MEM_W(0,S32(obj))));if(!d)return;
  uint32_t def=MEM_W(0xC,S32(obj));if(!ram_address(def,d->decoded)||MEM_HU(0,S32(def))!=0x0521||MEM_BU(2,S32(def))!=1)throw std::runtime_error("Invalid optional SC CharDef5.21");formats.register_definition(d->id,def,d->decoded);
+ if(d->id!=6)adapt_hop_backward(rdram,def,d->decoded);
  fprintf(stderr,"{\"event\":\"experimental_sc_model\",\"character_id\":%u,\"definition\":\"%08X\",\"decoded_size\":%u}\n",d->id,def,d->decoded);
 }
 extern "C" void clay_sc_unregister_model(uint8_t* rdram,uint64_t model){if(!clay_sc::enabled())return;
  uint32_t obj=model;if(ram_address(obj,64))formats.unregister_definition(uint32_t(MEM_W(0xC,S32(obj))));}
+// Original63 readers only test world+B4 for nonzero. The value2 marks a donor
+// non-finisher lock, which Sculptor's Cut releases itself and original63 does not.
+extern "C" int clay_sc_camera_lock_value(uint8_t* rdram,uint64_t actor,uint64_t record){
+ return clay_sc_definition_supported(rdram,uint32_t(MEM_W(0x1D4,S32(actor))))&&MEM_BU(6,S32(record))!=3?2:1;
+}
+extern "C" void clay_sc_release_camera_lock(uint8_t* rdram,uint64_t actor){
+ if(!clay_sc::enabled())return;
+ uint32_t world=MEM_W(0x2A8,S32(actor)),opponent=MEM_W(0x2AC,S32(actor));
+ if(!ram_address(world,0xB8)||!ram_address(opponent,0x10CC)||MEM_W(0xB4,S32(world))!=2)return;
+ if(MEM_W(0x10C8,S32(actor))||MEM_W(0x10C8,S32(opponent))||MEM_W(0x424,S32(actor))||MEM_W(0x424,S32(opponent)))return;
+ MEM_W(0xB4,S32(world))=0;
+}
 extern "C" void clay_sc_demo_selection(uint8_t* rdram){
  if(!clay_sc::enabled()||demo<0)return;
  uint32_t state=MEM_W(0,S32(0x800DDD40));if(!ram_address(state,0x24))throw std::runtime_error("SC demo selection state unavailable");

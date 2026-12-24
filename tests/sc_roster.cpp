@@ -9,6 +9,7 @@
 #include <set>
 #include <stdexcept>
 #include <vector>
+namespace clay::main_menu {bool training_requested(){return false;}}
 extern "C" void func_80002050(uint8_t*,recomp_context*);
 extern "C" void func_80001E90(uint8_t*,recomp_context*);
 extern "C" void func_8005AB2C(uint8_t*,recomp_context*);

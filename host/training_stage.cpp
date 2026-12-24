@@ -71,9 +71,11 @@ void stage_panel_started(uint8_t* rdram){
 }
 void stage_panel_tick(uint8_t* rdram){
  if(!active(rdram)||confirmed||back)return;
- // Original 6D544 accepts confirmation only at timer >=101. Holding101 keeps
+ // Original 6D544 accepts confirmation only at timer >=101. Holding101/102 keeps
  // its existing intro intact and prevents 6D77C's automatic deadline at300.
- if(word(rdram,panel)>=101){put(rdram,panel,101);testing::publish_input_phase(testing::InputPhase::StageSelect);}
+ // 6D77C animates both fighters on odd timer values only, so parity must advance.
+ const int32_t timer=word(rdram,panel);
+ if(timer>=101){put(rdram,panel,101+((timer-101)&1));testing::publish_input_phase(testing::InputPhase::StageSelect);}
 }
 void stage_input(uint8_t* rdram,recomp_context* ctx,recomp_func_t* original){
  if(!active(rdram)){original(rdram,ctx);return;}

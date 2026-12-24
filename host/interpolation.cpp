@@ -31,6 +31,8 @@ bool append(uint8_t* rdram,const uint32_t* words,unsigned count){
  MEM_W(0,S32(0x80110898))=S32(p+count*4);return true;
 }
 constexpr uint32_t extra_commands=1536,combat_commands=0x2800;
+constexpr uint32_t combo_text_bytes=64; // Two combo texts, four commands each, kept out of the fighter allowance.
+thread_local uint32_t combo_text_end=0; // Display-list limit while a combo text group is open.
 struct Image {uint64_t hash=1469598103934665603ull;unsigned slices=0;};
 bool image_info(uint8_t* rdram,uint32_t sprite,Image& out){
  unsigned format=MEM_BU(0,S32(sprite)),size=format&15;
@@ -92,7 +94,7 @@ bool begin_actor_piece(uint8_t* rdram,recomp_context* ctx){
  // OriginalA87C4: setup<=64commands, loop<=32commands perTMEMslice.
  // Its loop creates four16-bytevertices per slice; our metadata creates none.
  unsigned payload=(64+32*image.slices)*8;auto dl=word(rdram,0x80110898),vtx=word(rdram,0x801108a0);
- if(scope.added+48>extra_commands*8||dl<scope.dl_start||dl>scope.dl_end||payload+48>scope.dl_end-dl||vtx>scope.vertex_end||image.slices*64>scope.vertex_end-vtx)return reject(rdram,ctx,"dl_or_vertex_capacity");
+ if(scope.added+48>extra_commands*8-combo_text_bytes||dl<scope.dl_start||dl>scope.dl_end||payload+48>scope.dl_end-dl||vtx>scope.vertex_end||image.slices*64>scope.vertex_end-vtx)return reject(rdram,ctx,"dl_or_vertex_capacity");
  // Texture/pose discontinuities and teleports stay at the original simulation boundary.
  if(previous.actor!=actor||previous.definition!=definition||previous.sprite!=sprite||previous.image!=image.hash||std::fabs(x-previous.x)>64||std::fabs(y-previous.y)>64){
   previous.id=0xCF000000u|((next_id.fetch_add(1)&0xFFFFFFu));if((previous.id&0xffffffu)==0)previous.id|=1;
@@ -114,5 +116,27 @@ void end_actor_piece(uint8_t* rdram){
  if(p<scope.piece_start||p-scope.piece_start>scope.payload_bound){fputs("Fighter sprite exceeded verified native DL payload bound\n",stderr);std::abort();}
  uint32_t words[]={0x6400000d,1,0x01020040,scope.matrix&0x1fffffffu};
  if(!append(rdram,words,4)){fputs("Fighter interpolation DL pool guard failed\n",stderr);std::abort();}scope.open=false;
+}
+void begin_combo_text(uint8_t* rdram,recomp_context* ctx){
+ combo_text_end=0;if(graphics_options().refresh==0)return;
+ // Original588A4 draws nothing without an active text and a loaded font.
+ uint32_t text=uint32_t(ctx->r4);if(!valid(text,4)||!word(rdram,text)||!word(rdram,0x801028d0))return;
+ // RT64 also interpolates at60 when the game runs slower, so scope.dl_* may be stale here.
+ unsigned buffers=word(rdram,0x801108cc),index=word(rdram,0x800de174),commands=word(rdram,0x80110880);uint32_t table=word(rdram,0x801108dc);
+ if(!buffers||buffers>8||index>=buffers||commands!=combat_commands+extra_commands||!valid(table,buffers*4))return;
+ uint32_t start=word(rdram,table+index*4),dl=word(rdram,0x80110898);if(!valid(start,commands*8))return;
+ uint32_t end=start+commands*8;if((dl&7)||dl<start||dl>end||end-dl<combo_text_bytes/2)return;
+ // Letters share one render state, so RT64 would pair them by nearest position.
+ // Group ID0 (IGNORE), PUSH, all components SKIP: draw the submitted matrices.
+ const uint32_t words[]={0x00525464,0x10000064,0x6400000c,0,1,0};
+ for(unsigned i=0;i<6;i++)MEM_W(0,S32(dl+i*4))=words[i];
+ MEM_W(0,S32(0x80110898))=S32(dl+24);combo_text_end=end;
+}
+void end_combo_text(uint8_t* rdram){
+ if(!combo_text_end)return;
+ uint32_t dl=word(rdram,0x80110898),end=combo_text_end;combo_text_end=0;
+ if((dl&7)||!valid(dl,8)||dl>end-8)return;
+ // Every glyph loaded its own matrix; the next load returns to the default group.
+ MEM_W(0,S32(dl))=0x6400000d;MEM_W(0,S32(dl+4))=1;MEM_W(0,S32(0x80110898))=S32(dl+8);
 }
 }

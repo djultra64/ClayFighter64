@@ -13,7 +13,8 @@ enum class Family { Auto, Keyboard, Xbox, PlayStation, Switch };
 enum class Action { Primary, Secondary, Start, Trigger, LeftShoulder, RightShoulder,
     CUp, CDown, CLeft, CRight, Up, Down, Left, Right, TrainingReset, TrainingPause, Count };
 enum class Physical { South, East, West, North, Start, Back, LeftShoulder, RightShoulder,
-    LeftTrigger, RightTrigger, DUp, DDown, DLeft, DRight, LeftStick, RightStick, Count };
+    LeftTrigger, RightTrigger, DUp, DDown, DLeft, DRight, LeftStick, RightStick,
+    RightStickUp, RightStickDown, RightStickLeft, RightStickRight, Count };
 constexpr size_t action_count = size_t(Action::Count), physical_count = size_t(Physical::Count);
 struct Binding { Physical button; std::string key; };
 struct Snapshot {
@@ -68,7 +69,8 @@ class SdlInput {
     int32_t instance_ = -1;
     bool keyboard_activity_ = false, pad_activity_ = false;
     bool wait_release_ = false,training_mode_=false,previous_combat_=false,pad_prompts_=false;
-    struct Activity {float x=0,y=0;std::array<bool,2> trigger_down{};};
+    // Right-stick arrays are up/down/left/right: last event and last poll.
+    struct Activity {float x=0,y=0;std::array<bool,2> trigger_down{};std::array<bool,4> right_down{},right_held{};};
     std::unordered_map<int32_t,Activity> activity_;
     std::array<int32_t,2> preferred_{{-1,-1}}, assigned_{{-1,-1}};
     std::array<bool,2> connected_{{true,false}};

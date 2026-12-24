@@ -33,6 +33,6 @@ int main(){std::vector<uint8_t> ram(9<<20);auto*rdram=ram.data();constexpr uint3
  auto rgba_id=again();MEM_BU(0,S32(sprite+1024+16+504*77+503))=9;assert(again()!=rgba_id);
  descriptor(sprite+1024);
  // Fixed native extra allocation caps totalmetadata across thewholeframe.
- clay::begin_actor_interpolation_frame(rdram);for(unsigned n=0;n<256;n++){MEM_W(0,S32(0x80110898))=S32(dl);assert(clay::begin_actor_piece(rdram,&ctx));clay::end_actor_piece(rdram);}MEM_W(0,S32(0x80110898))=S32(dl);assert(!clay::begin_actor_piece(rdram,&ctx));
+ clay::begin_actor_interpolation_frame(rdram);for(unsigned n=0;n<254;n++){MEM_W(0,S32(0x80110898))=S32(dl);assert(clay::begin_actor_piece(rdram,&ctx));clay::end_actor_piece(rdram);}MEM_W(0,S32(0x80110898))=S32(dl);assert(!clay::begin_actor_piece(rdram,&ctx));
  MEM_W(0,S32(0x800de174))=2;clay::begin_actor_interpolation_frame(rdram);assert(!clay::begin_actor_piece(rdram,&ctx));
  puts("PASS: fighter-only command scope, stable IDs, pose/teleport/new-fight cuts, exact matrix restore, original-rate bypass, pool/vertex bounds, full image reuse guard");}

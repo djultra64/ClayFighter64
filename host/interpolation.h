@@ -12,4 +12,7 @@ void begin_actor_interpolation_frame(uint8_t*);
 // Around ONLY original main fighter sprite call at8004491C, after its delay slot.
 bool begin_actor_piece(uint8_t*,recomp_context*);
 void end_actor_piece(uint8_t*);
+// Around both combo text calls at8003E9AC/8003E9C0; letters keep the submitted positions.
+void begin_combo_text(uint8_t*,recomp_context*);
+void end_combo_text(uint8_t*);
 }

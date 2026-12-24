@@ -20,6 +20,7 @@ void func_80077648(uint8_t*,recomp_context*);
 void func_80080880(uint8_t*,recomp_context*c){++animation_calls;animation_id=unsigned(c->r5);}
 void func_80081918(uint8_t*,recomp_context*){}
 void func_8009200C(uint8_t*,recomp_context*){}
+int clay_sc_camera_lock_value(uint8_t*,uint64_t,uint64_t){return 1;}
 }
 '''
 ELIGIBILITY = r'''
@@ -61,6 +62,7 @@ def main():
  names=('800791A8','80084610','8008480C','80084ADC','80084C50','80077648','800767CC','80083A58')
  source='#include "recomp.h"\nextern "C" {\n'
  source+='\n'.join('void func_'+n+'(uint8_t*,recomp_context*);'for n in names+('80080880','80081918','8009200C'))+'\n'
+ source+='int clay_sc_camera_lock_value(uint8_t*,uint64_t,uint64_t);\n'
  source+='void osGetThreadId_recomp(uint8_t*,recomp_context*);void osRecvMesg_recomp(uint8_t*,recomp_context*);void osSendMesg_recomp(uint8_t*,recomp_context*);\n'
  source+='\n'.join(native['func_'+n]for n in names)+'\n}\n'
  fixture=FIXTURE.replace('#include <string>','#include <string>\n#include <cstring>\n'+BOUNDARY).replace('assert(argc==5)','assert(argc==7)')

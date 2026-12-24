@@ -46,6 +46,42 @@ bool valid(uint32_t p,uint32_t bytes) {
 int32_t word(uint8_t* rdram,uint32_t p) {return MEM_W(0,S32(p));}
 void put(uint8_t* rdram,uint32_t p,int32_t value){MEM_W(0,S32(p))=value;}
 float scalar(uint8_t* rdram,uint32_t p){return std::bit_cast<float>(word(rdram,p));}
+// The native poll skips a port that was absent at boot. Expose virtual port 1
+// only while Training needs it; the controller count stays untouched.
+bool port1_forced=false;
+void force_port1(uint8_t* rdram){
+    if(word(rdram,0x80118ddc)!=0||word(rdram,0x800de3d8)!=-1)return;
+    put(rdram,0x80118ddc,1);put(rdram,0x800de3d8,1);port1_forced=true;
+}
+void release_port1(uint8_t* rdram){
+    if(!port1_forced)return;
+    put(rdram,0x80118ddc,0);put(rdram,0x800de3d8,-1);
+    // The poll keeps copying the raw port 1 words, so none may remain held.
+    for(uint32_t p=0x80118dec;p<=0x80118e5c;p+=0x10)put(rdram,p,0);
+    port1_forced=false;
+}
+bool guard_wanted(){
+    const auto& o=session.options();
+    return o.preset==Preset::Normal&&o.opponent!=Opponent::Cpu&&o.opponent!=Opponent::Player2&&
+        (o.guard==Guard::Always||(o.guard==Guard::AfterFirstHit&&session.guard_latched()));
+}
+uint16_t away_button(uint8_t* rdram){return scalar(rdram,actors[1]+0x44)>=scalar(rdram,actors[0]+0x44)?0x100:0x200;}
+// Native reach tests: guard entry at 0x8007A108-0x8007A224 uses 350, guard hold
+// at 0x80077808-0x80077910 uses 370, and some projectiles use a quarter of it.
+constexpr float guard_entry_range=350.0f,guard_hold_range=370.0f;
+bool guarding(uint8_t* rdram){const int action=word(rdram,actors[1]+0xfb0);return action==0xc||action==0xd;}
+// Returns the height bits of the P1 attack or live projectile in reach
+// (1 low, 2 overhead), or -1.
+int incoming_attack(uint8_t* rdram,float range){
+    const uint32_t p1=actors[0];
+    if(!valid(p1,0x20ac))return -1;
+    if((MEM_HU(0,S32(p1+0x1040))&0x10)&&std::abs(scalar(rdram,actors[1]+0x44)-scalar(rdram,p1+0x44))<range)
+        return MEM_BU(0,S32(p1+0x174))&7;
+    for(uint32_t slot=p1+0x11ac;slot<p1+0x20ac;slot+=0xf0)
+        if(word(rdram,slot)!=0&&word(rdram,slot+4)==0&&scalar(rdram,slot+0xe0)<(scalar(rdram,slot+0xec)<=0?range:range*0.25f))
+            return word(rdram,slot+0x78)&7;
+    return -1;
+}
 }
 Snapshot snapshot(){
     std::lock_guard lock(mutex);std::vector<std::string> history;
@@ -88,7 +124,7 @@ bool selection_input_ready(uint16_t buttons){
     selection_release.store(false,std::memory_order_release);return true;
 }
 void select_fighters(uint8_t* rdram,recomp_context* ctx,recomp_func_t* original){
-    if(!clay::main_menu::training_requested()){original(rdram,ctx);return;}
+    if(!clay::main_menu::training_requested()){release_port1(rdram);original(rdram,ctx);return;}
     {std::lock_guard lock(mutex);session.begin_selection();exit_match=repeat_match=change_fighters=false;pause_requested=false;live_world=0;}
     {
         std::lock_guard lock(mutex);const uint32_t game=word(rdram,0x800ddd40);
@@ -102,7 +138,7 @@ void select_fighters(uint8_t* rdram,recomp_context* ctx,recomp_func_t* original)
     ctx->r4=0;ctx->r5=opponent_first?1:0;ctx->r6=0;unlock_first=opponent_first;opponent_first=false; // Native versus selector: zero means interactive, one preselects.
     original(rdram,ctx);
     selection=false;rival_selection=false;selection_release=false;
-    if(ctx->r2!=0){std::lock_guard lock(mutex);session.leave();clay::main_menu::clear_training_request();}
+    if(ctx->r2!=0){std::lock_guard lock(mutex);session.leave();clay::main_menu::clear_training_request();release_port1(rdram);}
     else{
         std::lock_guard lock(mutex);const uint32_t game=word(rdram,0x800ddd40);
         if(valid(game,0x150)){auto remembered=session.options();remembered.last_character=word(rdram,game+0xc)&0x7f;remembered.last_opponent=word(rdram,game+0x10)&0x7f;session.set_options(remembered);if(!storage.empty()){std::string error;save_options(storage,remembered,error);}}
@@ -113,6 +149,11 @@ void selection_tick(uint8_t* rdram){
     if(!selecting_fighters())return;
     const uint32_t selector=word(rdram,0x800ddd30);
     if(!valid(selector,0xb8))return;
+    force_port1(rdram);
+    // Cancel only the automatic CPU-opponent roulette; the manual random
+    // shortcut starts its hop counter at one.
+    if(MEM_H(0,S32(selector+0xa8))==0)MEM_H(0,S32(selector+0xa6))=0;
+    if(MEM_H(0,S32(selector+0xa4))==0)MEM_H(0,S32(selector+0xa2))=0;
     if(unlock_first&&word(rdram,selector+0x10)==1&&word(rdram,selector+0x14)==0){put(rdram,selector,word(rdram,selector)&~1);unlock_first=false;}
     const bool first=word(rdram,selector+0x6c)!=0;
     const bool second=word(rdram,selector+0x70)!=0;
@@ -149,7 +190,7 @@ void run_match(uint8_t* rdram,recomp_context* ctx,recomp_func_t* original){
         if(!repeat_match||exit_match){session.leave();break;}
     }
     if(change_fighters){clay::main_menu::retain_training_request();ctx->r2=2;return;}
-    clay::main_menu::clear_training_request();ctx->r2=1;
+    clay::main_menu::clear_training_request();release_port1(rdram);ctx->r2=1;
 }
 void begin_combat(uint8_t* rdram){
     std::lock_guard lock(mutex);
@@ -199,6 +240,9 @@ int32_t damage_applied(uint8_t* rdram,uint32_t target,unsigned amount,int32_t re
     if(!session.active()||!live_world||!valid(target,0x1100)||!amount)return result;
     const int index=target==actors[0]?0:target==actors[1]?1:-1;
     if(index<0)return result;
+    // The native true-combo counter includes this hit. One means it was reset,
+    // possibly earlier in this same step.
+    if(index==1&&!chip&&word(rdram,actors[0]+0x43c)<=1)session.combo_end();
     session.damage(unsigned(index),amount,chip);
     const bool final=word(rdram,target+0x2c4)+1>=word(rdram,live_world+0x30);
     if(final&&session.options().preset==Preset::Normal)result=std::max(1,result);
@@ -224,9 +268,27 @@ void prepare_input(uint8_t* rdram,recomp_context* ctx){
     uint16_t dummy=0;
     if(options.opponent==Opponent::Crouching)dummy|=0x400;
     if(options.opponent==Opponent::Jumping)dummy|=0x800;
-    if(options.guard==Guard::Always||(options.guard==Guard::AfterFirstHit&&session.combo_active()))
-        dummy|=scalar(rdram,actors[1]+0x44)>=scalar(rdram,actors[0]+0x44)?0x100:0x200;
     ctx->r6=dummy;
+}
+void hold_guard_input(uint8_t* rdram,recomp_context* ctx){
+    // Evaluated in the same step as the native hold test: away only keeps an
+    // existing guard against a live threat; otherwise it would walk.
+    std::lock_guard lock(mutex);
+    if(!session.active()||!live_world||uint32_t(ctx->r4)!=actors[1]||!valid(actors[1],0x1100)||!guard_wanted())return;
+    if(guarding(rdram)&&incoming_attack(rdram,guard_hold_range)>=0)ctx->r5=S32(uint32_t(ctx->r5)|away_button(rdram));
+}
+void guard_input(uint8_t* rdram,recomp_context* ctx){
+    // This native routine enters guard only against a real threat, so holding
+    // away here never walks. The guard height follows the incoming attack.
+    std::lock_guard lock(mutex);
+    if(!session.active()||!live_world||uint32_t(ctx->r4)!=actors[1]||!valid(actors[1],0x1100)||!guard_wanted())return;
+    uint32_t buttons=uint32_t(ctx->r5)|away_button(rdram);
+    // An existing guard only changes height here, with no native range test, so
+    // it follows the attack for as long as the hold test keeps the guard.
+    const int height=incoming_attack(rdram,guarding(rdram)?guard_hold_range:guard_entry_range);
+    if(height>=0&&(height&3)==1)buttons=(buttons|0x400)&~0x800u;
+    if(height>=0&&(height&3)==2)buttons&=~0x400u;
+    ctx->r5=S32(buttons);
 }
 void observe_world(uint8_t* rdram,uint32_t world,recomp_context* ctx) {
     if(!valid(world,0x2cd0))return;
@@ -251,7 +313,8 @@ void observe_world(uint8_t* rdram,uint32_t world,recomp_context* ctx) {
             auto resting=[&](uint32_t actor){const int action=word(rdram,actor+0xfb0);return action>=0&&action<21&&word(rdram,0x800f247c+action*4)!=0&&scalar(rdram,actor+0x40c)<=0;};
             frame.safe_rest=native_phase==3&&resting(a)&&resting(b)&&
                 scalar(rdram,a+0x2b0)<=0&&scalar(rdram,b+0x2b0)<=0&&scalar(rdram,world+0x2cbc)<=0;
-            if(frame.safe_rest)session.combo_end();
+            if(frame.safe_rest)session.rest();
+            else if(native_phase==3&&word(rdram,a+0x43c)==0)session.combo_end();
             frame.finisher_playing=native_phase==8;
             frame.finish_window=word(rdram,b+0xfb0)==0x28&&word(rdram,b+0x2c0)<=0;
             frame.attempt_ended=native_phase==5||native_phase==6||native_phase==7;

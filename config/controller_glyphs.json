@@ -18,6 +18,22 @@
         "tiles": [790],
         "caption": "RS click"
       },
+      "right_stick_up": {
+        "name": "RS up",
+        "tiles": [315]
+      },
+      "right_stick_down": {
+        "name": "RS down",
+        "tiles": [317]
+      },
+      "right_stick_left": {
+        "name": "RS left",
+        "tiles": [318]
+      },
+      "right_stick_right": {
+        "name": "RS right",
+        "tiles": [316]
+      },
       "south": {
         "name": "A",
         "tiles": [
@@ -113,6 +129,22 @@
         "name": "R3",
         "tiles": [790],
         "caption": "R3"
+      },
+      "right_stick_up": {
+        "name": "RS up",
+        "tiles": [315]
+      },
+      "right_stick_down": {
+        "name": "RS down",
+        "tiles": [317]
+      },
+      "right_stick_left": {
+        "name": "RS left",
+        "tiles": [318]
+      },
+      "right_stick_right": {
+        "name": "RS right",
+        "tiles": [316]
       },
       "south": {
         "name": "Cross",
@@ -213,6 +245,22 @@
         "name": "R stick",
         "tiles": [790],
         "caption": "R stick"
+      },
+      "right_stick_up": {
+        "name": "R stick up",
+        "tiles": [315]
+      },
+      "right_stick_down": {
+        "name": "R stick down",
+        "tiles": [317]
+      },
+      "right_stick_left": {
+        "name": "R stick left",
+        "tiles": [318]
+      },
+      "right_stick_right": {
+        "name": "R stick right",
+        "tiles": [316]
       },
       "south": {
         "name": "B",
