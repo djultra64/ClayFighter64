@@ -264,7 +264,7 @@
       "note": "SHA-256 values recorded from the final 2.2.2 release builds. The Linux executable and decoder values are for the stripped files that ship.",
       "linux": {
         "file": "clayfighter64",
-        "sha256": "893f5610347afbc8c4a1c9adba7061f877708b82adf80fe3fa379bb28785c7da",
+        "sha256": "f34871cf0907c75c73ce2aba13c8a4bab432c0f5a345ae7907bdb8d07bbd72f9",
         "font_decoder_sha256": "0e881d38f6a2889969fc2707a1f7f506767bde337b3d470dc10c551011733756"
       },
       "linux_libraries": {
@@ -275,7 +275,7 @@
       },
       "windows": {
         "file": "clayfighter64.exe",
-        "sha256": "98ed1f947ee044fdc9f4cf13fae8f579deb109d81b2863261689efd43f89ca22",
+        "sha256": "pending",
         "font_decoder_sha256": "92bae9aa2b9346292e675c6410f6d3df665cbe1c15c167c9370f548f7cc8ba34"
       },
       "windows_dlls": {
