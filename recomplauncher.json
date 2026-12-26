@@ -29,7 +29,10 @@
       ]
     }
   ],
-  "start": { "program": ["clayfighter64.exe", "ClayFighter64-x86_64.AppImage", "ClayFighter64.sh"] },
+  "start": {
+    "program": ["clayfighter64.exe", "ClayFighter64-x86_64.AppImage", "ClayFighter64.sh"],
+    "opens": "game"
+  },
   "prepare": {
     "program": ["python/python.exe", "ClayFighter64-x86_64.AppImage", "ClayFighter64.sh"],
     "args": ["{install}/tools/release/import_assets.py", "--prepare", "--game={input:game}", "--sculptor={input:sculptor}"],
