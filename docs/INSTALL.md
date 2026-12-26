@@ -1,4 +1,4 @@
-# ClayFighter 64 2.2.2 installation
+# ClayFighter 64 2.2.3 installation
 
 Project work by **djultra64**.
 
@@ -15,7 +15,7 @@ Other regions, revisions, translations, and modified ROMs are unsupported. `.z64
 
 ## RecompLauncher
 
-Open **Easy Setup** in [RecompLauncher](https://recomplauncher.com) and choose each USA ROM in its matching field. Setup keeps private normalized copies of both games in `recompdata/imported/`. Use Easy Setup again if the launcher reports missing or damaged data. A previous standalone installation remains separate and is never migrated automatically.
+Open **Easy Setup** in [RecompLauncher](https://recomplauncher.com) and choose each USA ROM in its matching field. After setup, **Play** opens ClayFighter 64 directly without a second launcher window. Setup keeps private normalized copies of both games in `recompdata/imported/`. Use Easy Setup again if the launcher reports missing or damaged data. A previous standalone installation remains separate and is never migrated automatically.
 
 The launcher supplies `RECOMPLAUNCHER_DATA`. Under that folder, `settings/` holds preferences, `logs/clayfighter64.log` records diagnostics, and `cache/` holds rebuildable graphics data. Preserve `recompdata/` when moving or updating the installation.
 
@@ -23,7 +23,7 @@ In the launcher, adjust display, sound and P1 keyboard settings. **Fight Screen*
 
 ## Linux
 
-Extract `clayfighter64-2.2.2-linux-x86_64.tar.gz` and open a terminal in its folder:
+Extract `clayfighter64-2.2.3-linux-x86_64.tar.gz` and open a terminal in its folder:
 
 ```sh
 ./'Install Assets.sh'
@@ -40,18 +40,18 @@ You can provide both paths directly, in either order:
 
 Use x86-64 Linux with glibc 2.35+, a GCC 12-compatible libstdc++, libgcc, zlib, X11 or XWayland, Vulkan 1.2 drivers and standard desktop and audio libraries. Installation and the launch scripts require Python 3.10+. SDL 2.32.10, D-Bus 1.16.2 and DXC are bundled.
 
-If available, save `ClayFighter64-2.2.2-x86_64.AppImage` in a writable folder. Put both ROMs beside it, or in a `ROMs` folder there, and it finds them on the first start. Otherwise it opens Zenity or KDialog if available. Without either, run it from a terminal to enter the ROM paths.
+If available, save `ClayFighter64-2.2.3-x86_64.AppImage` in a writable folder. Put both ROMs beside it, or in a `ROMs` folder there, and it finds them on the first start. Otherwise it opens Zenity or KDialog if available. Without either, run it from a terminal to enter the ROM paths.
 
 ```sh
-chmod +x ClayFighter64-2.2.2-x86_64.AppImage
-./ClayFighter64-2.2.2-x86_64.AppImage
+chmod +x ClayFighter64-2.2.3-x86_64.AppImage
+./ClayFighter64-2.2.3-x86_64.AppImage
 ```
 
 Standalone AppImage installs use `ClayFighter64-data/` beside the image. Keep that folder when replacing the image. The tarball works independently if your system cannot mount AppImages.
 
 ## Windows
 
-Extract `clayfighter64-2.2.2-windows-x86_64.zip`, then double-click **Install Assets.vbs**. The installer searches the game folder and `ROMs` folders inside or beside it. If either verified ROM is missing, select it with the graphical Browse button, then open **Play ClayFighter 64.vbs**. The Python runtime is included; you do not need to install Python.
+Extract `clayfighter64-2.2.3-windows-x86_64.zip`, then double-click **Install Assets.vbs**. The installer searches the game folder and `ROMs` folders inside or beside it. If either verified ROM is missing, select it with the graphical Browse button, then open **Play ClayFighter 64.vbs**. The Python runtime is included; you do not need to install Python.
 
 From a command prompt you can also pass both paths:
 

@@ -1,4 +1,4 @@
-# Packaging ClayFighter 64 2.2.2
+# Packaging ClayFighter 64 2.2.3
 
 Original port work by **djultra64**. Use Python 3.11+ for packaging, including
 CPython 3.13 embeddable on Windows. Installation and launch support Python 3.10+.
@@ -10,7 +10,7 @@ with private build inputs kept separately.
 ## Release order
 
 1. Build the Linux and Windows hosts and both platform-specific font decoders.
-2. Fill in the pending hashes in `config/dependencies-2.2.2.json` once. Sync
+2. Fill in the pending hashes in `config/dependencies-2.2.3.json` once. Sync
    that identical file to both machines before either packaging command.
 3. Run the Windows and Linux packaging commands one after the other. Never
    run packagers concurrently in the same output directory.
@@ -29,15 +29,15 @@ release. The SDK supplies `libdxcompiler.so` and
 `libdxil.so` under `deps/rt64/src/contrib/dxc/lib/x64/`.
 
 ```sh
-python3 tools/release/package.py --version 2.2.2 --linux-only \
+python3 tools/release/package.py --version 2.2.3 --linux-only \
   --linux-binary build/claytality64 --linux-libs "$CLAY_LINUX_LIBS" \
   --sdk-root "$CLAY_SDK_ROOT" --linux-font-decoder generated/release-decoder/font-decoder \
   --appimage-tool "$CLAY_APPIMAGE_TOOL"
 ```
 
-This writes `clayfighter64-2.2.2-linux-x86_64.tar.gz`,
-`clayfighter64-2.2.2-source.tar.gz` and, when requested,
-`ClayFighter64-2.2.2-x86_64.AppImage`. Omit the entire
+This writes `clayfighter64-2.2.3-linux-x86_64.tar.gz`,
+`clayfighter64-2.2.3-source.tar.gz` and, when requested,
+`ClayFighter64-2.2.3-x86_64.AppImage`. Omit the entire
 `--appimage-tool` option to skip the AppImage. A bare flag uses
 `CLAY_APPIMAGE_TOOL` if set. Supply `--appimage-runtime PATH` or
 `CLAY_APPIMAGE_RUNTIME` for a local x86-64 runtime.
@@ -56,13 +56,13 @@ the matching SDL2, dxcompiler and dxil DLLs. Each directory contributes all of
 its top-level DLLs, so select only redistributable release files.
 
 ```powershell
-& .\python\python.exe tools/release/package.py --version 2.2.2 --windows-only `
+& .\python\python.exe tools/release/package.py --version 2.2.3 --windows-only `
   --windows-binary build/Release/claytality64.exe --windows-dlls build/Release `
   --windows-dlls "$env:CLAY_CRT_DIR" --windows-font-decoder local/font-decoder.exe `
   --python-embed local/python-3.13.9-embed-amd64.zip
 ```
 
-This writes only `clayfighter64-2.2.2-windows-x86_64.zip` and checksums.
+This writes only `clayfighter64-2.2.3-windows-x86_64.zip` and checksums.
 The packager verifies the original embeddable ZIP against the dependency
 record before extraction and includes both CMD and VBS launchers for Install
 and Play. Empty DLL directories and duplicate DLL names are errors.
@@ -94,7 +94,7 @@ Preserve executable modes when transferring Linux files.
 
 ## Dependency sources
 
-Release 2.2.2 has no new SDK export. It reattaches the unchanged
+Release 2.2.3 has no new SDK export. It reattaches the unchanged
 `clayfighter64-2.0-sdk-source.tar.gz` with the same pinned revisions. The Linux
 SDL source is the official
 [SDL 2.32.10 archive](https://github.com/libsdl-org/SDL/releases/download/release-2.32.10/SDL2-2.32.10.tar.gz)
@@ -103,17 +103,17 @@ SDL source is the official
 If a future release needs a separate SDK export, assemble the four pinned source trees and
 `RT64-SOURCE-PATCH.json` in the SDK. Put the two SDL2 source archives and
 `dbus-1.16.2.tar.xz` listed in
-[`dependencies-2.2.2.json`](../config/dependencies-2.2.2.json) in one cache.
+[`dependencies-2.2.3.json`](../config/dependencies-2.2.3.json) in one cache.
 
 ```sh
-python3 tools/release/sdk_source.py --version 2.2.2 --sdk-root "$CLAY_SDK_ROOT" \
+python3 tools/release/sdk_source.py --version 2.2.3 --sdk-root "$CLAY_SDK_ROOT" \
   --source-dir local/shared-source
 ```
 
 `--source-dir` defaults to `CLAY_SOURCE_DIR` or `local/`. The SDK command
 accepts `--dependencies PATH` and `--output FILE`. It requires the selected
 version and a matching SHA-256 for each shared source archive. The default
-file is `local/releases/2.2.2/clayfighter64-2.2.2-sdk-source.tar.gz`.
+file is `local/releases/2.2.3/clayfighter64-2.2.3-sdk-source.tar.gz`.
 The release engineer records final hashes in the versioned record after the
 builds. Never substitute historical binary hashes for pending values.
 
