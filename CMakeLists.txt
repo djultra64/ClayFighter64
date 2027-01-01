@@ -141,9 +141,10 @@ add_test(NAME native_port_options COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURC
 set_tests_properties(native_port_options PROPERTIES WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" TIMEOUT 60)
 if(EXISTS "${CMAKE_SOURCE_DIR}/local/sc_roster/asset-image-roster.z64")
  add_test(NAME native_sixteen_character_selector COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tools/sc_roster_test.py")
- set_tests_properties(native_sixteen_character_selector PROPERTIES WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" TIMEOUT 90)
  add_test(NAME native_selector_grid_mesh COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tools/sc_roster_mesh_test.py")
- set_tests_properties(native_selector_grid_mesh PROPERTIES WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" TIMEOUT 90)
+ # Both scripts rebuild and run the same local/sc_roster/test executable.
+ set_tests_properties(native_sixteen_character_selector native_selector_grid_mesh
+  PROPERTIES RESOURCE_LOCK sc_roster_fixture WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}" TIMEOUT 90)
 endif()
 add_test(NAME native_game_font_prompts
  COMMAND "${Python3_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tools/verify_native_prompts.py" --sdk-root "${CLAY_SDK_ROOT}")

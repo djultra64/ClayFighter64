@@ -6,9 +6,9 @@
   "inputs": [
     {
       "id": "game", "role": "game",
-      "label": "ClayFighter 63⅓ (USA) ROM (.z64, .n64 or .v64)",
-      "help": "Your own unmodified USA cartridge dump. Both games are needed.",
-      "formats": [{ "type": "file", "extensions": ["z64", "n64", "v64", "c64", "c"] }],
+      "label": "ClayFighter 63⅓ (USA) ROM or ZIP",
+      "help": "Select the unmodified 63⅓ USA ROM or a ZIP containing only that ROM. Choose Sculptor's Cut separately.",
+      "formats": [{ "type": "file", "extensions": ["z64", "n64", "v64", "c64", "c", "zip"] }],
       "check": { "n64_id": "CF", "ids": ["NCFE"] },
       "dumps": [
         { "name": "USA", "size": 12582912, "crc32": "3fa647dd" },
@@ -18,9 +18,9 @@
     },
     {
       "id": "sculptor", "role": "game",
-      "label": "ClayFighter: Sculptor's Cut (USA) ROM (.z64, .n64 or .v64)",
-      "help": "Your own unmodified USA cartridge dump. It adds the four extra fighters.",
-      "formats": [{ "type": "file", "extensions": ["z64", "n64", "v64", "c64", "c"] }],
+      "label": "ClayFighter: Sculptor's Cut (USA) ROM or ZIP",
+      "help": "Select the unmodified Sculptor's Cut USA ROM or its own single-ROM ZIP.",
+      "formats": [{ "type": "file", "extensions": ["z64", "n64", "v64", "c64", "c", "zip"] }],
       "check": { "n64_id": "C2", "ids": ["NC2E"] },
       "dumps": [
         { "name": "USA", "size": 16777216, "crc32": "434de656" },
@@ -39,6 +39,7 @@
     "label": "Characters, portraits and biographies from your two ROMs",
     "done": [
       "{data}/imported/base.z64",
+      "{data}/imported/sculptor.z64",
       "{data}/imported/asset-image-roster.z64",
       "{data}/imported/bios.bin",
       "{data}/imported/manifest.json"
